@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>tr</string>
+	<key>CFBundleDisplayName</key>
+	<string>Yörünge</string>
+	<key>CFBundleExecutable</key>
+	<string>Yorunge</string>
+	<key>CFBundleIconFile</key>
+	<string>Orbit.icns</string>
+	<key>CFBundleIdentifier</key>
+	<string>org.example.Yorunge</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>Yörünge</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>yorunge</string>
+			</array>
+		</dict>
+	</array>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.0</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Seçtiğiniz takvimlerdeki etkinlikleri almak ve işaretlediğiniz planları yazmak için izin gerekiyor.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Yörünge ve finans kayıtlarının kilidini açmak için Face ID kullanılır.</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+</dict>
+</plist>

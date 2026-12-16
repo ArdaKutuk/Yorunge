@@ -1,0 +1,47 @@
+# Generated products and IDE state
+/.build/
+/Build/
+/.swiftpm/
+/DerivedData/
+*.app/
+*.dSYM/
+*.xcarchive/
+xcuserdata/
+*.xcuserstate
+.DS_Store
+__pycache__/
+*.pyc
+
+# Local settings and signing
+.env*
+*.env
+*.env.*
+*.xcconfig
+*.mobileprovision
+*.provisionprofile
+*.p12
+*.p8
+*.cer
+*.pem
+*.key
+
+# Local databases, user imports, exports and backups
+*.sqlite*
+*.store*
+*.csv
+*.tsv
+*.ics
+*.backup
+*.bak
+*.db
+*.db-*
+*.yorunge
+*.pdf
+*.zip
+*.log
+/Private/
+/Backups/
+*.json
+!Resources/Holidays.json
+!Resources/Assets.xcassets/**/Contents.json
+!Resources/Assets.xcassets/Contents.json
