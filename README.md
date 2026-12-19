@@ -2,13 +2,26 @@
 
 # Yörünge
 
-Yörünge, günlük planını ve alışkanlıklarını yıllık hedeflerine bağlayan Türkçe bir SwiftUI uygulaması. macOS ve iPhone için ortak bir veri modeli kullanır. Hesap açmadan, çevrimdışı başlayabilirsin.
+Yörünge, günlük planını ve alışkanlıklarını yıllık hedeflerine bağlayan Türkçe bir planlayıcı. Hesap açmadan çevrimdışı kullanabilirsin.
+
+## İndir
+
+| Sistem | İndir | Kurulum |
+| --- | --- | --- |
+| macOS 14+ • Apple Silicon ve Intel | [Mac için indir (.dmg)](https://github.com/ArdaKutuk/Yorunge/releases/latest/download/Yorunge-macOS.dmg) | DMG’yi aç, Yörünge’yi Applications klasörüne sürükle. |
+| Windows 10/11 • .NET Framework 4.8 | [Windows için indir (.exe)](https://github.com/ArdaKutuk/Yorunge/releases/latest/download/Yorunge-Windows.exe) | Dosyayı saklamak istediğin klasöre taşı ve çift tıkla. Kurulum gerekmez. |
+
+Her iki sürümde de yeni gezegen simgesi ve açılış animasyonu var. Mac ana ekranında kapatma, küçültme ve tam ekran düğmeleri tekrar görünüyor.
+
+**Windows önizlemesi** günlük görevleri, öncelikleri, alışkanlıkları, haftalık özeti, yıllık hedefleri, su, uyku, okuma, enerji ve ruh hâli takibini, notları ve 25 dakikalık odak sayacını içerir. Kayıtlar bu bilgisayarda `%LOCALAPPDATA%\Yorunge\Plan.xml` dosyasında şifresiz saklanır. Mac ile veri eşitleme, Apple servisleri, finans ve şifreli yedekler bu sürümde yoktur.
+
+Mac paketi yerel imzalıdır ve Apple noter onayı yoktur. Windows paketi yayıncı sertifikasıyla imzalanmamıştır. İlk açılışta sistem uyarısı görebilirsin. Dosyaların SHA-256 değerleri [sürüm sayfasındaki SHA256SUMS.txt dosyasında](https://github.com/ArdaKutuk/Yorunge/releases/latest).
 
 ![Örnek kayıtlarla ana ekran](Docs/Overview.png)
 
 [Açılış animasyonunu izle](Resources/Opening.mp4)
 
-## Gün, hafta ve yıl
+## Mac ve iPhone’da gün, hafta ve yıl
 
 **Gün** ekranında Aklımdakiler alanına her görev için bir satır yaz. Saatle başlayan satırlar takvimde o saate, diğerleri tüm güne eklenir. **Planla** ile listeyi kontrol edip kaydet. İlk üç önerisi önceliğe göre sıralanır. Eşit öncelikli işlerde düşük enerji kısa işlere, yüksek enerji uzun işlere ağırlık verir. Takvim saatleri değişmez.
 
@@ -58,3 +71,7 @@ Uygulama kaynakları **App**, **Features**, **SharedUI**, **Domain**, **Data**, 
 
 Standart Mac derlemesi verileri kullanıcının Application Support dizinindeki paket kimliği klasöründe saklar. Apple Takvim bağlantısı ve bildirimler isteğe bağlıdır. Şifreli `.yorunge` yedeklerinin parolası kurtarılamaz. Parolasız PDF raporları ve JSON dosyaları düz metin içerir. Kişisel dosyaları, imza anahtarlarını ve yerel yapılandırmayı kaynak ağacından ayrı tut.
 
+
+## Dağıtım paketleri
+
+Mac’te temiz bir çalışma dizininde `bash Scripts/dmg.sh`, Windows’ta .NET Framework 4.8 ile PowerShell üzerinden `.\Windows\build.ps1` çalıştır. Paketler `Build` klasörüne yazılır. Windows betiği geçici verilerle üç ekranı ve kayıtların yeniden açılmasını sınar.

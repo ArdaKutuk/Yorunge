@@ -11,7 +11,7 @@ stage=$(mktemp -d .build/pack.XXXXXX)
 app="$stage/Yörünge.app"
 cp -R Build/Yörünge.app "$app"
 lipo -create .build/arm .build/intel -output "$app/Contents/MacOS/Yorunge"
-lipo -verify_arch arm64 x86_64 "$app/Contents/MacOS/Yorunge"
+for cpu in arm64 x86_64; do lipo -archs "$app/Contents/MacOS/Yorunge" | grep -qw "$cpu"; done
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 ln -s /Applications "$stage/Applications"
