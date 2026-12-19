@@ -1,8 +1,13 @@
 import ImageIO
 import SwiftUI
 
-private let violet = Color(red: 0.80, green: 0.68, blue: 1)
-private let plum = Color(red: 0.10, green: 0.073, blue: 0.16)
+enum TravelTheme {
+  static let navy = Color(red: 0.025, green: 0.085, blue: 0.18)
+  static let ocean = Color(red: 0.035, green: 0.22, blue: 0.44)
+  static let selected = Color(red: 0.04, green: 0.38, blue: 0.76)
+  static let sky = Color(red: 0.49, green: 0.81, blue: 1)
+}
+
 private struct Scenery: View {
   let index: Int
   private static let photos: [CGImage] = {
@@ -24,7 +29,9 @@ private struct Scenery: View {
         Image(decorative: Self.photos[index], scale: 1).resizable().scaledToFill()
           .frame(width: proxy.size.width, height: proxy.size.height).clipped()
       } else {
-        LinearGradient(colors: [.indigo, plum], startPoint: .topLeading, endPoint: .bottomTrailing)
+        LinearGradient(
+          colors: [TravelTheme.ocean, TravelTheme.navy], startPoint: .topLeading,
+          endPoint: .bottomTrailing)
       }
     }.allowsHitTesting(false)
   }
@@ -32,10 +39,11 @@ private struct Scenery: View {
 extension View {
   fileprivate func glassPanel(_ padding: CGFloat = 16) -> some View {
     self.padding(padding).frame(maxWidth: .infinity, alignment: .leading)
-      .background(.white.opacity(0.085), in: RoundedRectangle(cornerRadius: 21))
+      .background(TravelTheme.sky.opacity(0.115), in: RoundedRectangle(cornerRadius: 21))
       .overlay {
-        RoundedRectangle(cornerRadius: 21).strokeBorder(.white.opacity(0.14)).allowsHitTesting(
-          false)
+        RoundedRectangle(cornerRadius: 21).strokeBorder(TravelTheme.sky.opacity(0.25))
+          .allowsHitTesting(
+            false)
       }
   }
 }
@@ -45,8 +53,8 @@ private struct TripButton: ButtonStyle {
     configuration.label.font(.callout.weight(.semibold)).padding(.horizontal, 13).padding(
       .vertical, 9
     )
-    .foregroundStyle(bright ? plum : Color.white)
-    .background(bright ? violet : Color.white.opacity(0.13), in: Capsule())
+    .foregroundStyle(bright ? TravelTheme.navy : Color.white)
+    .background(bright ? TravelTheme.sky : TravelTheme.sky.opacity(0.17), in: Capsule())
     .opacity(configuration.isPressed ? 0.65 : 1)
   }
 }
@@ -126,9 +134,13 @@ struct TravelBoard: View {
       let e = current
       let image = exploring ? destination.picture : (e?.trip?.picture ?? 8)
       ZStack {
-        Scenery(index: image).scaleEffect(1.16).blur(radius: 38).opacity(0.65).background(plum)
+        Scenery(index: image).scaleEffect(1.16).blur(radius: 38).opacity(0.65).background(
+          TravelTheme.navy)
         LinearGradient(
-          colors: [plum.opacity(0.66), Color.black.opacity(0.78), plum.opacity(0.97)],
+          colors: [
+            TravelTheme.ocean.opacity(0.78), TravelTheme.navy.opacity(0.85),
+            TravelTheme.navy.opacity(0.98),
+          ],
           startPoint: .topLeading, endPoint: .bottomTrailing)
         ScrollView {
           VStack(spacing: 16) {
@@ -136,7 +148,7 @@ struct TravelBoard: View {
           }.frame(maxWidth: 1300).padding(20).frame(maxWidth: .infinity)
         }.id(exploring)
       }.clipped()
-    }.foregroundStyle(.white).tint(violet).environment(\.colorScheme, .dark)
+    }.foregroundStyle(.white).tint(TravelTheme.sky).environment(\.colorScheme, .dark)
       .sheet(item: $draft) { d in
         TripEditor(draft: d) { x in
           exploring = false
@@ -216,7 +228,7 @@ struct TravelBoard: View {
   var header: some View {
     VStack(spacing: 12) {
       HStack {
-        Image(systemName: "airplane.departure").font(.title2).foregroundStyle(violet)
+        Image(systemName: "airplane.departure").font(.title2).foregroundStyle(TravelTheme.sky)
         Text("Seyahat").font(.system(size: 24, weight: .bold))
         Spacer()
         Button("+ Seyahat planla") { newTrip() }.buttonStyle(TripButton(bright: true))
@@ -242,7 +254,8 @@ struct TravelBoard: View {
     ZStack(alignment: .leading) {
       Scenery(index: image)
       LinearGradient(
-        colors: [.black.opacity(0.67), .clear, .black.opacity(0.73)], startPoint: .top,
+        colors: [TravelTheme.navy.opacity(0.74), .clear, TravelTheme.navy.opacity(0.86)],
+        startPoint: .top,
         endPoint: .bottom)
       VStack(alignment: .leading, spacing: 7) {
         Text(e == nil ? "ROTA ÖNERİSİ" : "SEYAHATİM").tracking(2.2).font(.caption.bold())
@@ -291,7 +304,7 @@ struct TravelBoard: View {
         Button {
           favoritesOnly.toggle()
         } label: {
-          Image(systemName: favoritesOnly ? "heart.fill" : "heart").foregroundStyle(violet)
+          Image(systemName: favoritesOnly ? "heart.fill" : "heart").foregroundStyle(TravelTheme.sky)
         }.buttonStyle(.plain).accessibilityLabel("Favorileri filtrele")
       }
       HStack {
@@ -314,7 +327,7 @@ struct TravelBoard: View {
                     RoundedRectangle(cornerRadius: 11))
                   VStack(alignment: .leading, spacing: 4) {
                     Text(place.city).font(.headline).foregroundStyle(
-                      destination.id == place.id ? violet : .white)
+                      destination.id == place.id ? TravelTheme.sky : .white)
                     Label(place.country + " · " + place.currency, systemImage: "mappin").font(
                       .caption
                     ).foregroundStyle(
@@ -328,7 +341,7 @@ struct TravelBoard: View {
                 book.updateJournal(favorites) { $0[key] = $0[key] == "1" ? "" : "1" }
               } label: {
                 Image(systemName: favorites[key] == "1" ? "heart.fill" : "heart").foregroundStyle(
-                  violet
+                  TravelTheme.sky
                 ).frame(width: 26, height: 32)
               }.buttonStyle(.plain).accessibilityLabel(place.city + " favori")
             }
@@ -370,7 +383,8 @@ struct TravelBoard: View {
           } label: {
             Image(systemName: x.done ? "checkmark.circle.fill" : x.icon).frame(
               width: 36, height: 36
-            ).background(violet.opacity(0.17), in: Circle()).foregroundStyle(violet)
+            ).background(TravelTheme.sky.opacity(0.17), in: Circle()).foregroundStyle(
+              TravelTheme.sky)
           }.buttonStyle(.plain).disabled(saving).accessibilityLabel("Durak durumunu değiştir")
           Button {
             edit(e, x)
@@ -416,7 +430,7 @@ struct TravelBoard: View {
         Text("Görülmesi gerekenler · " + place.currency).font(.headline)
         ForEach(place.sights, id: \.self) { sight in
           HStack {
-            Image(systemName: "mappin.circle.fill").foregroundStyle(violet)
+            Image(systemName: "mappin.circle.fill").foregroundStyle(TravelTheme.sky)
             Text(sight)
             Spacer()
             map(sight, p.city)
@@ -442,7 +456,7 @@ struct TravelBoard: View {
       if p.budget > 0 {
         ProgressView(value: min(1, NSDecimalNumber(decimal: p.total / p.budget).doubleValue))
         Text((p.total > p.budget ? "Bütçe aşımı  " : "Kalan  ") + p.price(abs(p.budget - p.total)))
-          .foregroundStyle(p.total > p.budget ? .orange : violet)
+          .foregroundStyle(p.total > p.budget ? .orange : TravelTheme.sky)
       }
       LabeledContent("Ödenen", value: p.price(p.paid))
       LabeledContent("Bekleyen", value: p.price(p.total - p.paid))
@@ -508,7 +522,8 @@ struct TravelBoard: View {
         ZStack {
           Scenery(index: 4)
           LinearGradient(
-            colors: [plum.opacity(0.95), plum.opacity(0.35)], startPoint: .leading,
+            colors: [TravelTheme.navy.opacity(0.95), TravelTheme.navy.opacity(0.35)],
+            startPoint: .leading,
             endPoint: .trailing)
         }
       }.clipShape(RoundedRectangle(cornerRadius: 21))
@@ -570,7 +585,8 @@ struct TravelBoard: View {
         }.padding(28).frame(maxWidth: .infinity, minHeight: 260, alignment: .leading).background {
           ZStack {
             Scenery(index: 8)
-            LinearGradient(colors: [plum, .clear], startPoint: .leading, endPoint: .trailing)
+            LinearGradient(
+              colors: [TravelTheme.navy, .clear], startPoint: .leading, endPoint: .trailing)
           }
         }.clipShape(RoundedRectangle(cornerRadius: 24))
       }
@@ -641,7 +657,7 @@ struct TravelBoard: View {
         }
       } label: {
         Image(systemName: marked ? "checkmark.circle.fill" : "circle").font(.title2)
-          .foregroundStyle(marked ? Color.mint : violet)
+          .foregroundStyle(marked ? Color.mint : TravelTheme.sky)
       }
       .buttonStyle(.plain).accessibilityLabel(x.name + " · " + state + " durumunu değiştir")
       Button {
@@ -656,7 +672,7 @@ struct TravelBoard: View {
       }.buttonStyle(.plain)
       if visit || hotel { map(x.location.isEmpty ? x.name : x.location, p.city) }
       Text(state).font(.caption.bold()).foregroundStyle(
-        marked ? Color.mint : visit ? violet : .orange)
+        marked ? Color.mint : visit ? TravelTheme.sky : .orange)
       Button {
         removeStop = x
       } label: {
@@ -704,7 +720,7 @@ private struct TripEditor: View {
                 Scenery(index: i).frame(height: 68).clipShape(RoundedRectangle(cornerRadius: 10))
                   .overlay {
                     RoundedRectangle(cornerRadius: 10).strokeBorder(
-                      i == draft.plan.picture ? violet : .clear, lineWidth: 3)
+                      i == draft.plan.picture ? TravelTheme.sky : .clear, lineWidth: 3)
                   }
                   .contentShape(Rectangle())
               }.buttonStyle(.plain).accessibilityLabel(
@@ -747,13 +763,14 @@ private struct TripEditor: View {
         } catch { book.message = error.localizedDescription }
       }.buttonStyle(TripButton(bright: true)).disabled(
         draft.plan.city.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-    }.padding(20).background(plum).foregroundStyle(.white).tint(violet).environment(
-      \.colorScheme, .dark
-    )
-    .disabled(saving).interactiveDismissDisabled(saving).modifier(Issue())
-    #if os(macOS)
-      .frame(width: 540, height: 660)
-    #endif
+    }.padding(20).background(TravelTheme.navy).foregroundStyle(.white).tint(TravelTheme.sky)
+      .environment(
+        \.colorScheme, .dark
+      )
+      .disabled(saving).interactiveDismissDisabled(saving).modifier(Issue())
+      #if os(macOS)
+        .frame(width: 540, height: 660)
+      #endif
   }
 }
 
@@ -842,12 +859,13 @@ private struct StopEditor: View {
         }.buttonStyle(TripButton(bright: true)).disabled(
           stop.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || stop.cost < 0)
       }
-    }.padding(20).background(plum).foregroundStyle(.white).tint(violet).environment(
-      \.colorScheme, .dark
-    )
-    .disabled(saving).interactiveDismissDisabled(saving)
-    #if os(macOS)
-      .frame(width: 480, height: 615)
-    #endif
+    }.padding(20).background(TravelTheme.navy).foregroundStyle(.white).tint(TravelTheme.sky)
+      .environment(
+        \.colorScheme, .dark
+      )
+      .disabled(saving).interactiveDismissDisabled(saving)
+      #if os(macOS)
+        .frame(width: 480, height: 615)
+      #endif
   }
 }

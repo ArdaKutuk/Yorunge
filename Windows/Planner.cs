@@ -9,7 +9,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
 
-[assembly: System.Reflection.AssemblyVersion("1.2.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.2.1.0")]
 [assembly: System.Reflection.AssemblyProduct("Yörünge")]
 
 public class Entry {
@@ -49,6 +49,9 @@ public partial class Planner : Window {
     DateTime finish;
     static Brush ColorOf(string hex) { return (Brush)new BrushConverter().ConvertFromString("#"+hex); }
     static readonly Brush Mint = ColorOf("81EDC2"), Ink = ColorOf("0B1918"), White = ColorOf("ECFAF5");
+    static readonly Brush TravelSky=ColorOf("7DCEFF"), TravelNavy=ColorOf("06162E"), TravelPanel=ColorOf("123559");
+    Brush Accent {get{return tab==4 ? TravelSky : Mint;}}
+    Brush FieldInk {get{return tab==4 ? TravelNavy : Ink;}}
     static TextBlock Label(Panel p, string text, int size, Brush color) {
         var t = new TextBlock { Text=text, Foreground=color, FontSize=size, TextWrapping=TextWrapping.Wrap,
             Margin=new Thickness(5,6,5,6), VerticalAlignment=VerticalAlignment.Center };
@@ -60,16 +63,16 @@ public partial class Planner : Window {
         parent.Children.Add(r);
         return r;
     }
-    static void ButtonFor(Panel parent, string text, Action action, bool selected=false) {
+    void ButtonFor(Panel parent, string text, Action action, bool selected=false) {
         var b = new Button { Content=text, Margin=new Thickness(4), Padding=new Thickness(13,7,13,7),
-            Background=selected ? Mint : ColorOf("DAEBE6"), Foreground=Ink, BorderThickness=new Thickness(0),
+            Background=selected ? Accent : ColorOf(tab==4?"D7ECFF":"DAEBE6"), Foreground=FieldInk, BorderThickness=new Thickness(0),
             Cursor=System.Windows.Input.Cursors.Hand };
         b.Click += delegate { action(); };
         parent.Children.Add(b);
     }
-    static TextBox Field(Panel p, int width) {
+    TextBox Field(Panel p, int width) {
         var box = new TextBox { Width=width, Margin=new Thickness(4), Padding=new Thickness(8),
-            Background=Ink, Foreground=White, CaretBrush=Mint, BorderBrush=ColorOf("44635F") };
+            Background=FieldInk, Foreground=White, CaretBrush=Accent, BorderBrush=ColorOf(tab==4?"4079A8":"44635F") };
         p.Children.Add(box);
         return box;
     }
@@ -79,18 +82,18 @@ public partial class Planner : Window {
         if(activeBorder!=null) activeBorder.BorderBrush=Brushes.Transparent;
         activeCard=key;
         activeBorder=card;
-        card.BorderBrush=Mint;
+        card.BorderBrush=Accent;
     }
     StackPanel Card(Panel parent, string title, string key=null) {
         var p = new StackPanel();
         key=key??title;
-        var card=new Border { Child=p, Background=tab==4?ColorOf("322740"):ColorOf("162D2A"), CornerRadius=new CornerRadius(18),
+        var card=new Border { Child=p, Background=tab==4?TravelPanel:ColorOf("162D2A"), CornerRadius=new CornerRadius(18),
             Padding=new Thickness(15), Margin=new Thickness(0,8,0,8), BorderThickness=new Thickness(2) };
         parent.Children.Add(card);
         card.PreviewMouseLeftButtonDown+=delegate { SelectCard(key,card); };
         card.GotKeyboardFocus+=delegate { SelectCard(key,card); };
         if(activeCard==key) SelectCard(key,card);
-        Label(p,title,19,tab==4?ColorOf("D4B6FF"):Mint).FontWeight=FontWeights.SemiBold;
+        Label(p,title,19,Accent).FontWeight=FontWeights.SemiBold;
         return p;
     }
     static string Key(DateTime d) { return d.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture); }
@@ -114,7 +117,7 @@ public partial class Planner : Window {
         activeBorder=null;
         page.Children.Clear();
         var nav=Row(page);
-        Label(nav,"◉  Yörünge     ",24,Mint).FontWeight=FontWeights.Bold;
+        Label(nav,"◉  Yörünge     ",24,Accent).FontWeight=FontWeights.Bold;
         foreach(var name in new[]{"Gün","Hafta","Yıl","Finans","Seyahat"}) {
             int index=nav.Children.Count-1;
             ButtonFor(nav,tab==index?"✓ "+name:name,delegate { activeCard=null; tab=index; exploring=false; Draw(); ((ScrollViewer)Content).ScrollToTop(); },tab==index);
@@ -123,7 +126,7 @@ public partial class Planner : Window {
             Margin=new Thickness(18,13,0,0) };
         intro.Click+=delegate { plan.Intro=intro.IsChecked==true; Save(); };
         nav.Children.Add(intro);
-        Background=tab==4 ? ColorOf("191328") : Ink;
+        Background=FieldInk;
         if(tab==3) { Finance(); return; }
         if(tab==4) { Travel(); return; }
         var bar=Row(page);

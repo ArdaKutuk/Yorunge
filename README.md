@@ -13,7 +13,7 @@ Yörünge, günlük planını ve alışkanlıklarını yıllık hedeflerine bağ
 
 Her iki sürümde de yeni gezegen simgesi ve açılış animasyonu var. Mac ana ekranında kapatma, küçültme ve tam ekran düğmeleri tekrar görünüyor.
 
-**Windows 1.2** günlük planı, haftalık takibi ve yıllık hedefleri Finans ve Seyahat ekranlarıyla birleştirir. Tutarları TL olarak takip edebilirsin. Seyahat bütçesi için ayrı para birimi seçebilirsin. Mac ile veri eşitleme ve Apple servisleri Windows’ta bulunmaz.
+**Windows 1.2.1** günlük planı, haftalık takibi ve yıllık hedefleri Finans ve Seyahat ekranlarıyla birleştirir. Tutarları TL olarak takip edebilirsin. Seyahat bütçesi için ayrı para birimi seçebilirsin. Mac ile veri eşitleme ve Apple servisleri Windows’ta bulunmaz.
 
 Windows kayıtları bilgisayarında `%LOCALAPPDATA%\Yorunge\Plan.xml` dosyasında şifresiz saklanır. İlk güncellemeden önce uygulamayı kapatıp bu dosyayı yedekle. Tam kart numarası, güvenlik kodu veya banka parolası kaydetme. Kartlar için yalnızca son dört haneyi kullan. İşlemler ve biletler elle takip edilir.
 

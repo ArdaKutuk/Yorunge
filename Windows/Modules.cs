@@ -51,19 +51,19 @@ public partial class Planner {
     static int Number(TextBox box,int low,int high) {
         int n; Require(int.TryParse(box.Text,out n) && n>=low && n<=high,"Sayı "+low+" ile "+high+" arasında olmalı.");return n;
     }
-    static TextBox Input(Panel p,string title,object value,bool multi=false) {
-        Label(p,title,14,Mint);
+    TextBox Input(Panel p,string title,object value,bool multi=false) {
+        Label(p,title,14,Accent);
         var b=Field(p,384); b.Text=Convert.ToString(value,Tr); b.HorizontalAlignment=HorizontalAlignment.Left;
         if(multi){b.AcceptsReturn=true;b.MinHeight=72;b.TextWrapping=TextWrapping.Wrap;}
         return b;
     }
-    static ComboBox Choice(Panel p,string title,string[] options,string value) {
-        Label(p,title,14,Mint);
+    ComboBox Choice(Panel p,string title,string[] options,string value) {
+        Label(p,title,14,Accent);
         var b=new ComboBox {ItemsSource=options,SelectedIndex=Math.Max(0,Array.IndexOf(options,value)),Padding=new Thickness(6),Margin=new Thickness(4)};
         p.Children.Add(b);return b;
     }
-    static DatePicker CalendarField(Panel p,string title,DateTime day) {
-        Label(p,title,14,Mint);
+    DatePicker CalendarField(Panel p,string title,DateTime day) {
+        Label(p,title,14,Accent);
         var b=new DatePicker{SelectedDate=day,Margin=new Thickness(4),Language=System.Windows.Markup.XmlLanguage.GetLanguage("tr-TR")};
         p.Children.Add(b);return b;
     }
@@ -91,8 +91,8 @@ public partial class Planner {
     void Delete(string name,Action remove) {
         if(MessageBox.Show(this,name+" silinsin mi?","Yörünge",MessageBoxButton.YesNo)==MessageBoxResult.Yes){remove();UpdateView();}
     }
-    static void Progress(Panel p,decimal used,decimal total) {
-        p.Children.Add(new ProgressBar{Minimum=0,Maximum=1,Value=total>0?(double)Math.Min(1m,Math.Max(0m,used/total)):0,Height=7,Margin=new Thickness(6),Foreground=Mint,Background=Ink,BorderThickness=new Thickness(0)});
+    void Progress(Panel p,decimal used,decimal total) {
+        p.Children.Add(new ProgressBar{Minimum=0,Maximum=1,Value=total>0?(double)Math.Min(1m,Math.Max(0m,used/total)):0,Height=7,Margin=new Thickness(6),Foreground=Accent,Background=FieldInk,BorderThickness=new Thickness(0)});
     }
     decimal Balance(Account a) {
         return (a.Debt?-a.Opening:a.Opening)+plan.Ledger.Where(x=>x.Paid).Sum(x=>
@@ -235,7 +235,7 @@ public partial class Planner {
         if(index<0 || index>5)index=8;
         int w=atlas.PixelWidth/3,h=atlas.PixelHeight/3;
         var crop=new CroppedBitmap(atlas,new Int32Rect(w*(index%3)+3,h*(index/3)+3,w-6,h-6));
-        var body=new StackPanel{Background=new LinearGradientBrush(Color.FromArgb(233,29,19,47),Color.FromArgb(50,29,19,47),0.0)};
+        var body=new StackPanel{Background=new LinearGradientBrush(Color.FromArgb(233,6,22,46),Color.FromArgb(65,9,56,112),0.0)};
         var text=new StackPanel{Margin=new Thickness(20)};
         body.Children.Add(text);Label(text,city,36,White).FontWeight=FontWeights.Bold;Label(text,subtitle,17,White);
         parent.Children.Add(new Border{Background=new ImageBrush(crop){Stretch=Stretch.UniformToFill},Child=body,Margin=new Thickness(0,12,0,8)});
@@ -340,7 +340,7 @@ public partial class Planner {
         ButtonFor(line,"Düzenle",delegate{StopDialog(j,s,null,null);});
         ButtonFor(line,"Sil",delegate{Delete(s.Name,delegate{j.Stops.Remove(s);});});
         Label(parent,s.Kind+"   ·   "+s.Price.ToString("N2",Tr)+" "+j.Currency+(s.Paid?"   ·   Ödendi":"")+
-            (s.Address==""?"":"   ·   "+s.Address),14,Mint);
+            (s.Address==""?"":"   ·   "+s.Address),14,Accent);
     }
     void Travel(){
         LoadCities();
@@ -379,7 +379,7 @@ public partial class Planner {
             foreach(var s in sorted.Where(s=>s.Kind=="Gezi"))StopRow(places,j,s,true);
             var route=Card(page,"Günlük rota");
             foreach(var group in sorted.GroupBy(s=>s.Day.Date)){
-                Label(route,Stamp(group.Key),17,Mint);
+                Label(route,Stamp(group.Key),17,Accent);
                 foreach(var s in group)Label(route,s.Day.ToString("HH:mm",Tr)+"   "+s.Name+"   "+s.Notes,15,White);
             }
             var budget=Card(page,"Seyahat bütçesi   ·   "+j.Currency);
@@ -416,6 +416,7 @@ public partial class Planner {
         j.Stops.Add(new Stop{Kind="Otel",Day=j.Start,Departure=j.End});
         plan.Trips.Add(j);
         tab=4;exploring=true;Draw();UpdateLayout();exploring=false;
+        Require(Accent==TravelSky && Background==TravelNavy,"Seyahat teması");
         Require(cities.Count==52 && FindCity("Barcelona")[0]=="Barselona" && j.Stops.Count(s=>s.Ticket)==2,"Rehber");
     }
 }

@@ -71,7 +71,7 @@ struct Dashboard: View {
         }
       }.background {
         if tab == .travel {
-          Color(red: 0.114, green: 0.085, blue: 0.17).ignoresSafeArea()
+          TravelTheme.navy.ignoresSafeArea()
         } else {
           BoardBackdrop()
         }
@@ -134,7 +134,7 @@ struct Dashboard: View {
               )
               .background(
                 tab == item
-                  ? (tab == .travel ? Color.purple.opacity(0.8) : AppColors.binding) : .clear,
+                  ? (tab == .travel ? TravelTheme.selected : AppColors.binding) : .clear,
                 in: Capsule()
               ).contentShape(
                 Capsule())
