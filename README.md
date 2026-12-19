@@ -1,8 +1,12 @@
+<img src="Docs/Icon.png" alt="Yörünge" width="112">
+
 # Yörünge
 
 Yörünge, günlük planını ve alışkanlıklarını yıllık hedeflerine bağlayan Türkçe bir SwiftUI uygulaması. macOS ve iPhone için ortak bir veri modeli kullanır. Hesap açmadan, çevrimdışı başlayabilirsin.
 
 ![Örnek kayıtlarla ana ekran](Docs/Overview.png)
+
+[Açılış animasyonunu izle](Resources/Opening.mp4)
 
 ## Gün, hafta ve yıl
 

@@ -3,7 +3,6 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
-#include <cstdlib>
 #include <vector>
 #include <dispatch/dispatch.h>
 using namespace std;
@@ -44,10 +43,43 @@ F stars(F x,F y,F scale,F t){
  F flare=(size>.972f ? .28f*expf(-d*55)*(.02f/(.02f+fabsf(dx))+.02f/(.02f+fabsf(dy))):0);
  return mag*(1.65f*expf(-d*2200)+flare);
 }
+// A simplified orbital mark for the Dock. All dimensions are relative to the canvas.
+V emblem(F x,F y,F px){
+ const F co=.88295f,sn=.46947f;
+ F a=x*co-y*sn,b=x*sn+y*co;
+ F r=hypotf(a,b);
+ F border=powf(powf(fabsf(x),5)+powf(fabsf(y),5),.2f);
+ V dark={.014f,.081f,.075f},green={.057f,.304f,.223f};
+ V col=mix(green,dark,curve(-.45f,.28f,y+x*.47f));
+ col=col+V{.11f,.46f,.24f}*(.42f*expf(-sq((x-.3f)*5)-sq((y-.39f)*6)));
+ col=col+V{.15f,.41f,.26f}*(.55f*expf(-sq((x+.22f)*5)-sq((y+.4f)*7)));
+ col=col+V{.45f,.75f,.53f}*((.52f-y)*.63f*expf(-sq((border-.417f)*280)));
+ col=col+V{.12f,.37f,.23f}*(.38f*expf(-sq((border-.412f)*50)));
+ // Projected circular orbit with constant apparent stroke width.
+ F d=hypotf(a/.385f,b/.111f);
+ F dist=(d-1)*d/max(.001f,hypotf(a/sq(.385f),b/sq(.111f)));
+ V pearl=mix(V{.67f,1,.79f},V{1,1,.82f},curve(-.34f,.25f,a));
+ col=col+V{.19f,.64f,.42f}*(.25f*expf(-fabsf(dist)*36));
+ F stroke=curve(.018f+px,.018f-px,fabsf(dist));
+ if(b<0)col=mix(col,pearl,stroke);
+ const F radius=.252f;
+ F z=sqrtf(max(0.f,1-sq(r/radius)));
+ F light=clamp01(.23f+(-.43f*x-.81f*y)/radius+.49f*z);
+ V sphere=mix(V{.014f,.285f,.222f},V{.26f,.875f,.60f},curve(0,.68f,light));
+ sphere=mix(sphere,V{.891f,1,.637f},curve(.6f,1.1f,light));
+ F latitude=b-.047f*z;
+ sphere=sphere+V{.15f,.09f,.08f}*(curve(-.09f,-.092f,latitude)*.7f+curve(.02f,.018f,latitude)*.32f);
+ sphere=sphere+V{.28f,.52f,.37f}*(powf(1-z,2)*.76f);
+ sphere=sphere*(1-.41f*expf(-sq((b-.111f*sqrtf(max(0.f,1-sq(a/.385f)))-.033f)*50)));
+ col=mix(col,sphere,curve(radius+px,radius-px,r));
+ if(b>=0)col=mix(col,pearl,stroke);
+ F moon=hypotf(x-.210f,y+.278f);
+ col=col+V{.39f,.73f,.21f}*(.58f*expf(-sq(moon*15)));
+ col=mix(col,V{.932f,1,.684f},curve(.046f+px,.046f-px,moon));
+ return col;
+}
 int main(int argc,char **argv){
- if(argc != 5) return 1;
  int w=atoi(argv[1]),h=atoi(argv[2]),count=atoi(argv[3]),mode=atoi(argv[4]);
- if(w<1 || h<1 || w>8192 || h>8192 || count<1 || mode<0 || mode>2) return 1;
  vector<unsigned char> pixels(w*h*3);
  auto data=pixels.data();
  for(int frame=0;frame<count;frame++){
@@ -66,6 +98,12 @@ int main(int argc,char **argv){
     F a=X*co-Y*sn,b=X*sn+Y*co;
     F r2=X*X+Y*Y,r=sqrtf(r2),edge=r-1;
     F grain=rand2(i,j)-.5f;
+    if(mode==2){
+      V mark=emblem(x,y,.8f/h);
+      int offset=(j*w+i)*3;
+      for(F channel:{mark.r,mark.g,mark.b})data[offset++]=255*clamp01(channel+grain*.006f);
+      continue;
+    }
     F qx=x*1.25f+t*.04f+14,qy=y*1.45f+3.4f-t*.032f;
     F n=clouds(qx*2.4f,qy*2.4f);
     F mist=clouds(qx*5+n*2.4f,qy*6+n*2.4f);
@@ -132,8 +170,10 @@ int main(int argc,char **argv){
      }
     }
     F brightness=mode==1?.13f+.87f*curve(.19f,.61f,u):.12f+.88f*curve(0,.15f,t);
-    if(mode==2)brightness=1;
+
     col=mix(V{.049f,.045f,.106f},col,brightness);
+    // Emerald sky, mint atmosphere and warm glints.
+    col=V{col.r*.64f+col.g*.22f+col.b*.035f,col.b*.77f+col.g*.35f,col.b*.55f+col.g*.33f};
     F vignette=1-.18f*sq(2*v-1)-.08f*sq(2*u-1);
     int pos=(j*w+i)*3;
     for(F color:{col.r,col.g,col.b})data[pos++]=255*clamp01(color*vignette+grain*.023f);

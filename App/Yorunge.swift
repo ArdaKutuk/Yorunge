@@ -23,8 +23,10 @@ import SwiftUI
         }
       #endif
     #if os(macOS)
-      MenuBarExtra("Yörünge", systemImage: "moon.stars", isInserted: $menu) {
+      MenuBarExtra(isInserted: $menu) {
         QuickMenu().environmentObject(book)
+      } label: {
+        Image(nsImage: OrbitMark.menuIcon).accessibilityLabel("Yörünge")
       }
     #endif
   }
