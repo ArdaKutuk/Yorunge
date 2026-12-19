@@ -25,7 +25,36 @@ struct BoardBackdrop: View {
     }.ignoresSafeArea().allowsHitTesting(false)
   }
 }
+private struct BoardSelection: EnvironmentKey {
+  static let defaultValue = Binding.constant("")
+}
+extension EnvironmentValues {
+  var boardSelection: Binding<String> {
+    get { self[BoardSelection.self] }
+    set { self[BoardSelection.self] = newValue }
+  }
+}
+private struct CardSelection: ViewModifier {
+  @Environment(\.boardSelection) private var selection
+  let name: String
+  func body(content: Content) -> some View {
+    let selected = selection.wrappedValue == name
+    content.contentShape(RoundedRectangle(cornerRadius: 17))
+      .simultaneousGesture(TapGesture().onEnded { selection.wrappedValue = name })
+      .overlay {
+        if selected {
+          RoundedRectangle(cornerRadius: 17, style: .continuous)
+            .strokeBorder(AppColors.accent, lineWidth: 2.5).allowsHitTesting(false)
+        }
+      }
+      .accessibilityAddTraits(selected ? .isSelected : [])
+  }
+}
+extension View {
+  func boardCard(_ name: String) -> some View { modifier(CardSelection(name: name)) }
+}
 struct BoardTile<Content: View>: View {
+  @Environment(\.boardSelection) private var selection
   var name: String
   var icon: String
   var detail: String
@@ -44,9 +73,11 @@ struct BoardTile<Content: View>: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 11) {
       HStack(spacing: 7) {
-        Image(systemName: icon).font(.system(size: 11, weight: .bold))
-          .foregroundStyle(AppColors.accent).frame(width: 23, height: 23)
-          .background(AppColors.accent.opacity(0.13), in: RoundedRectangle(cornerRadius: 7))
+        Image(systemName: selection.wrappedValue == name ? "checkmark.circle.fill" : icon).font(
+          .system(size: 11, weight: .bold)
+        )
+        .foregroundStyle(AppColors.accent).frame(width: 23, height: 23)
+        .background(AppColors.accent.opacity(0.13), in: RoundedRectangle(cornerRadius: 7))
         Text(name.uppercased(with: Locale(identifier: "tr_TR")))
           .font(.system(size: 10.5, weight: .bold)).tracking(1.35)
         Spacer(minLength: 0)
@@ -66,7 +97,7 @@ struct BoardTile<Content: View>: View {
         RoundedRectangle(cornerRadius: 17, style: .continuous).strokeBorder(
           AppColors.rim.opacity(0.75), lineWidth: 0.8
         ).allowsHitTesting(false)
-      }
+      }.boardCard(name)
   }
 }
 struct BoardButton: ButtonStyle {

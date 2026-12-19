@@ -13,7 +13,7 @@ Yörünge, günlük planını ve alışkanlıklarını yıllık hedeflerine bağ
 
 Her iki sürümde de yeni gezegen simgesi ve açılış animasyonu var. Mac ana ekranında kapatma, küçültme ve tam ekran düğmeleri tekrar görünüyor.
 
-**Windows önizlemesi** günlük görevleri, öncelikleri, alışkanlıkları, haftalık özeti, yıllık hedefleri, su, uyku, okuma, enerji ve ruh hâli takibini, notları ve 25 dakikalık odak sayacını içerir. Kayıtlar bu bilgisayarda `%LOCALAPPDATA%\Yorunge\Plan.xml` dosyasında şifresiz saklanır. Mac ile veri eşitleme, Apple servisleri, finans ve şifreli yedekler bu sürümde yoktur.
+**Windows önizlemesi** günlük görevleri, öncelikleri, alışkanlıkları, haftalık özeti, yıllık hedefleri, su, uyku, okuma, enerji ve ruh hâli takibini, notları ve 25 dakikalık odak sayacını içerir. Kayıtlar bu bilgisayarda `%LOCALAPPDATA%\Yorunge\Plan.xml` dosyasında şifresiz saklanır. Mac ile veri eşitleme, Apple servisleri, finans, seyahat ve şifreli yedekler bu sürümde yoktur.
 
 Mac paketi yerel imzalıdır ve Apple noter onayı yoktur. Windows paketi yayıncı sertifikasıyla imzalanmamıştır. İlk açılışta sistem uyarısı görebilirsin. Dosyaların SHA-256 değerleri [sürüm sayfasındaki SHA256SUMS.txt dosyasında](https://github.com/ArdaKutuk/Yorunge/releases/latest).
 
@@ -23,15 +23,25 @@ Mac paketi yerel imzalıdır ve Apple noter onayı yoktur. Windows paketi yayın
 
 ## Mac ve iPhone’da gün, hafta ve yıl
 
+Ana ekrandaki bölüm kartlarına dokunarak ilgili sayfayı aç. Geri döndüğünde son açtığın kart yeşil çerçeve ve onay işareti taşır. Üstteki tepsi simgesi Gelen Kutusu’nu, dişli simgesi Ayarlar’ı açar. Kayıt satırındaki ok, o kaydın işlemlerini gösterir.
+
 **Gün** ekranında Aklımdakiler alanına her görev için bir satır yaz. Saatle başlayan satırlar takvimde o saate, diğerleri tüm güne eklenir. **Planla** ile listeyi kontrol edip kaydet. İlk üç önerisi önceliğe göre sıralanır. Eşit öncelikli işlerde düşük enerji kısa işlere, yüksek enerji uzun işlere ağırlık verir. Takvim saatleri değişmez.
 
 Sağ üstteki ayar düğmesinden alışkanlıkları ve su, okuma, uyku ve odak hedeflerini düzenle. [Hafta](Docs/Week.png) ekranında geçmiş günlerin işaretlerini değiştirebilir, ruh hâli ve enerji kayıtlarını karşılaştırabilirsin.
 
 [Yıl](Docs/Year.png) ekranında bir alan seç. Örneğin, yürüyüş alışkanlığını yıllık 100 gün hedefine bağla. Yürüdüğün günleri işaretledikçe [hedef haritasındaki](Docs/Map.png) halka dolar. İlerleme yüzdesini elle de girebilirsin.
 
+## Finans, seyahat ve gelen kutusu
+
+[Finans](Docs/Finance.png) ekranında banka hesaplarını, kart ekstrelerini ve kredi taksitlerini elle takip edebilirsin. Banka bağlantısı gerekmez.
+
+[Seyahat](Docs/Travel.png) ekranında bilet durumunu ödemeden ayrı işaretle. Otel giriş ve çıkış tarihlerini, gezi duraklarını ve bütçeni kaydet. [Yeni rota keşfet](Docs/Discover.png) kartından 52 çevrimdışı rotayı inceleyebilir veya kendi şehrini yazabilirsin. Rehber, [2018 uluslararası ziyaretçi sıralamasındaki](https://en.wikipedia.org/wiki/List_of_cities_by_international_visitors) ilk 50 şehrin yanı sıra Doha ve Kapadokya’yı içerir.
+
+Mac’te Apple Mail’de iletileri seç. Gelen Kutusu’nda **Mail’den al** ile önizle ve istediklerini göreve dönüştür. İlk kullanımda macOS otomasyon izni isteyebilir.
+
 ## İlk kullanım
 
-Yeni bir kurulum [boş ana ekranla](Docs/Welcome.png) açılır. Ana ekrandan ilk görevini ekleyebilir, kendi [JSON planını](Docs/IMPORT.md) önizleyebilir veya **Bölümleri seç** ile menüyü düzenleyebilirsin. Ad alanını boş bırakabilirsin.
+Yeni bir kurulum [boş ana ekranla](Docs/Welcome.png) açılır. Ana ekrandan ilk görevini ekleyebilir, kendi [JSON planını](Docs/IMPORT.md) önizleyebilir veya **Bölümleri seç** ile ana ekranda gösterilen kartları seçebilirsin. Ad alanını boş bırakabilirsin.
 
 - Takvimde tekrarlayan görevleri ve etkinlikleri planla. Gün içindeki boş saatler için öneri al.
 - Notlarını kaydet, odak sayacını kullan ve tamamladığın işleri incele.

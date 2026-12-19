@@ -5,11 +5,15 @@ enum BoardTab: String, CaseIterable {
   case week = "Hafta"
   case year = "Yıl"
   case map = "Harita"
+  case finance = "Finans"
+  case travel = "Seyahat"
   var icon: String {
     switch self {
     case .day: return "sun.max"
     case .week: return "calendar"
     case .year: return "chart.bar"
+    case .finance: return "wallet.pass"
+    case .travel: return "airplane"
     case .map: return "point.3.connected.trianglepath.dotted"
     }
   }
@@ -18,6 +22,7 @@ enum BoardTab: String, CaseIterable {
 struct Dashboard: View {
   @EnvironmentObject var book: BookModel
   @Environment(\.dynamicTypeSize) var typeSize
+  @Environment(\.colorScheme) var scheme
   @AppStorage("displayName") private var name = ""
   @State private var picking = false
   @State private var reviewing = false
@@ -27,8 +32,10 @@ struct Dashboard: View {
   @State var tab: BoardTab = .day
   @State private var editing: Entry?
   @State private var capturing = false
-  @State private var draft = ""
+  @SceneStorage("thoughtDraft") private var draft = ""
   @State private var expanded = false
+  @State private var selectedCard = ""
+  @State private var pickedTrip: UUID?
   let c = Calendar.book
   var noteID: UUID { .stable("quick") }
   var body: some View {
@@ -37,29 +44,61 @@ struct Dashboard: View {
       let width = min(1440, geo.size.width) - 36
       let wide = width >= 920 && !typeSize.isAccessibilitySize
       VStack(spacing: 0) {
-        masthead(day, width < 690).frame(width: max(0, width)).padding(.vertical, 12)
-        ScrollView {
-          VStack(spacing: 12) {
-            switch tab {
-            case .day: today(day, book.day(day), wide, width)
-            case .week:
-              WeekBoard(day: day, compact: width < 740) {
-                book.date = $0
-                tab = .day
+        masthead(day, width < 1040 || typeSize.isAccessibilitySize).environment(
+          \.colorScheme, tab == .travel ? .dark : scheme
+        ).frame(width: max(0, width))
+          .padding(.vertical, 12)
+        if tab == .finance {
+          Finance()
+        } else if tab == .travel {
+          TravelBoard(picked: $pickedTrip)
+        } else {
+          ScrollView {
+            VStack(spacing: 12) {
+              switch tab {
+              case .finance, .travel: EmptyView()
+              case .day: today(day, book.day(day), wide, width)
+              case .week:
+                WeekBoard(day: day, compact: width < 740) {
+                  book.date = $0
+                  tab = .day
+                }
+              case .year, .map:
+                YearBoard(day: day, map: tab == .map, compact: width < 670)
               }
-            case .year, .map:
-              YearBoard(day: day, map: tab == .map, compact: width < 670)
-            }
-          }.frame(width: max(0, width)).padding(.bottom, 16).frame(maxWidth: .infinity)
-        }.id(tab)
-      }.background(BoardBackdrop())
+            }.frame(width: max(0, width)).padding(.bottom, 16).frame(maxWidth: .infinity)
+          }.id(tab).environment(\.boardSelection, $selectedCard)
+        }
+      }.background {
+        if tab == .travel {
+          Color(red: 0.114, green: 0.085, blue: 0.17).ignoresSafeArea()
+        } else {
+          BoardBackdrop()
+        }
+      }
     }.foregroundStyle(AppColors.ink)
       .onAppear { note = book.snapshot.rows[noteID]?.notes ?? "" }
       .onDisappear {
         pending?.cancel()
         persist()
       }
-      .onChange(of: book.date) { _, _ in expanded = false }
+      .onChange(of: book.date) { _, _ in
+        expanded = false
+        selectedCard = ""
+      }
+      .onChange(of: book.isVisible(.finance)) { _, visible in
+        if !visible && tab == .finance { tab = .day }
+      }
+      .onChange(of: tab) { _, _ in selectedCard = "" }
+      .onChange(of: book.page) { _, page in
+        switch page {
+        case .home: break
+        case .calendar: selectedCard = "Günün akışı"
+        case .notes: selectedCard = "Hızlı not"
+        case .stats: selectedCard = "Seriler"
+        default: selectedCard = page.rawValue
+        }
+      }
       .sheet(item: $editing) { entry in BoardEditor(entry: entry) }
       .sheet(isPresented: $capturing) { CaptureSheet(day: day, draft: $draft) }
   }
@@ -67,45 +106,44 @@ struct Dashboard: View {
     let layout =
       compact ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 10))
     return layout {
-      HStack(spacing: 9) {
-        Menu {
-          ForEach(book.navigationGroups, id: \.0) { group in
-            Section(group.0) {
-              ForEach(group.1) { p in Button(p.rawValue, systemImage: p.icon) { book.page = p } }
-            }
-          }
-        } label: {
-          HStack(spacing: 7) {
-            OrbitMark()
-            Text("YÖRÜNGE").font(.system(size: 14, weight: .heavy)).tracking(1.8)
-            Image(systemName: "chevron.down").font(.caption)
-          }
-        }.menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
-          .accessibilityLabel("Yörünge bölümleri").accessibilityIdentifier("sections")
+      HStack(spacing: 7) {
+        OrbitMark()
+        if !typeSize.isAccessibilitySize {
+          Text("YÖRÜNGE").font(.system(size: 14, weight: .heavy)).tracking(1.8)
+            .lineLimit(1).minimumScaleFactor(0.75)
+        }
         Spacer(minLength: 0)
-        if compact { controls(day) }
+        if compact && !typeSize.isAccessibilitySize { controls(day) }
       }.frame(maxWidth: .infinity)
       HStack(spacing: 2) {
-        ForEach(BoardTab.allCases, id: \.self) { item in
+        ForEach(BoardTab.allCases.filter { $0 != .finance || book.isVisible(.finance) }, id: \.self)
+        { item in
           Button {
             tab = item
           } label: {
             HStack(spacing: 5) {
-              Image(systemName: item.icon)
+              if !compact { Image(systemName: tab == item ? "checkmark.circle.fill" : item.icon) }
               Text(item.rawValue)
             }.font(.system(size: 12, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
-              .padding(.horizontal, compact ? 6 : 15).frame(
+              .padding(.horizontal, compact ? 2 : 10).frame(
                 maxWidth: compact ? .infinity : nil, minHeight: 32
               )
-              .foregroundStyle(tab == item ? AppColors.canvas : AppColors.muted)
-              .background(tab == item ? AppColors.ink : .clear, in: Capsule()).contentShape(
+              .foregroundStyle(
+                tab == item
+                  ? Color.white : tab == .travel ? Color.white.opacity(0.85) : AppColors.muted
+              )
+              .background(
+                tab == item
+                  ? (tab == .travel ? Color.purple.opacity(0.8) : AppColors.binding) : .clear,
+                in: Capsule()
+              ).contentShape(
                 Capsule())
           }.buttonStyle(.plain).accessibilityAddTraits(tab == item ? .isSelected : [])
         }
       }.fixedSize(horizontal: !compact, vertical: true).padding(4).background(
-        AppColors.sheet, in: Capsule()
+        tab == .travel ? Color.white.opacity(0.10) : AppColors.sheet, in: Capsule()
       ).overlay { Capsule().strokeBorder(AppColors.rule) }
-      if !compact {
+      if !compact || typeSize.isAccessibilitySize {
         HStack {
           Spacer(minLength: 0)
           controls(day)
@@ -125,21 +163,34 @@ struct Dashboard: View {
           Text(t.date.clock).font(.system(size: 15, weight: .semibold).monospacedDigit())
         }
       }
-      #if os(macOS)
+      Button {
+        book.page = .inbox
+      } label: {
+        Image(systemName: "tray").frame(width: 33, height: 33).background(
+          AppColors.chip, in: Circle())
+      }.buttonStyle(.plain).help("Gelen Kutusu").accessibilityLabel("Gelen Kutusu")
+        .accessibilityIdentifier("inbox")
+      if tab != .finance && tab != .travel {
         Button {
           book.new(.task)
         } label: {
           Image(systemName: "plus").frame(width: 33, height: 33).background(
             AppColors.chip, in: Circle())
         }.buttonStyle(.plain).accessibilityLabel("Görev ekle").accessibilityIdentifier("newTask")
-      #endif
+        Button {
+          editing = book.profile
+        } label: {
+          Image(systemName: "slider.horizontal.3").frame(width: 33, height: 33)
+            .background(AppColors.chip, in: Circle())
+        }.buttonStyle(.plain).accessibilityLabel("Panoyu düzenle").help(
+          "Alışkanlıklar ve günlük hedefler")
+      }
       Button {
-        editing = book.profile
+        book.page = .settings
       } label: {
-        Image(systemName: "slider.horizontal.3").frame(width: 33, height: 33)
-          .background(AppColors.chip, in: Circle())
-      }.buttonStyle(.plain).accessibilityLabel("Panoyu düzenle").help(
-        "Alışkanlıklar ve günlük hedefler")
+        Image(systemName: "gearshape").frame(width: 33, height: 33).background(
+          AppColors.chip, in: Circle())
+      }.buttonStyle(.plain).help("Ayarlar").accessibilityLabel("Ayarlar")
     }
   }
   @ViewBuilder func today(_ day: Date, _ rows: [Entry], _ wide: Bool, _ width: CGFloat) -> some View
@@ -152,6 +203,8 @@ struct Dashboard: View {
     let split =
       compact
       ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+    ModuleCards(rows: rows, width: width)
+    upcoming(day)
     if wide {
       HStack(spacing: 12) {
         dateTile(day, rows).frame(width: left)
@@ -173,7 +226,10 @@ struct Dashboard: View {
       DailyTrackers(day: day, log: log, compact: compact)
     }
     split {
-      StreakTile(day: day).frame(width: wide ? left : nil)
+      VStack(spacing: 6) {
+        StreakTile(day: day)
+        Button("İstatistikler ↗") { book.page = .stats }.buttonStyle(BoardButton())
+      }.frame(width: wide ? left : nil)
       reflection(day, log)
       vision(year, day)
     }.fixedSize(horizontal: false, vertical: true)
@@ -185,13 +241,9 @@ struct Dashboard: View {
           study(rows, stats)
         }
         if dismissUntil < Date() { review(day, stats) }
-        upcoming(day)
       }
       VStack(spacing: 12) {
         quickNote
-        if book.isVisible(.finance) && book.items.contains(where: { $0.kind == .account }) {
-          VStack(alignment: .leading, spacing: 10) { FinanceSummary() }.paper()
-        }
       }
     }
   }
@@ -254,18 +306,23 @@ struct Dashboard: View {
           Color(red: 0.37, green: 0.74, blue: 0.59),
         ], startPoint: .topLeading, endPoint: .bottomTrailing)
     )
-    .clipShape(RoundedRectangle(cornerRadius: 17))
+    .clipShape(RoundedRectangle(cornerRadius: 17)).boardCard("Tarih")
   }
   func capture(_ day: Date) -> some View {
     BoardTile("Aklımdakiler", "text.bubble", day.label("d MMM")) {
-      TextField("09:30 Sunumu hazırla\nKitap oku", text: $draft, axis: .vertical)
+      TextField("yarın 09:30 Sunumu hazırla\n! Kitap oku", text: $draft, axis: .vertical)
         .textFieldStyle(.plain).lineLimit(2...4).padding(11)
         .background(AppColors.chip.opacity(0.68), in: RoundedRectangle(cornerRadius: 10))
       Spacer(minLength: 0)
       HStack {
-        Text("Her satır bir görev").font(.caption).foregroundStyle(AppColors.muted)
+        Text(
+          draft.isEmpty
+            ? "Görev, not veya etkinlik"
+            : String(draft.split(whereSeparator: \.isNewline).count) + " satır"
+        ).font(.caption).foregroundStyle(AppColors.muted)
         Spacer(minLength: 0)
-        Button("Planla") { capturing = true }.buttonStyle(BoardButton(primary: true))
+        Button("Planla ↗") { capturing = true }.buttonStyle(BoardButton(primary: true))
+          .keyboardShortcut(.return, modifiers: [.command, .shift])
       }
     }
   }
@@ -337,7 +394,10 @@ struct Dashboard: View {
     .buttonStyle(.plain).accessibilityLabel(e.title + (e.done ? " yeniden aç" : " tamamla"))
   }
   func agenda(_ day: Date, _ rows: [Entry]) -> some View {
-    BoardTile("Günün akışı", "calendar.day.timeline.left", "\(rows.count) kayıt") {
+    BoardTile(
+      "Günün akışı", "calendar.day.timeline.left",
+      expanded ? "Açık · \(rows.count) kayıt" : "\(rows.count) kayıt"
+    ) {
       if rows.count < 4 {
         HStack(spacing: 3) {
           ForEach(Board.week(day), id: \.self) { date in
@@ -374,21 +434,20 @@ struct Dashboard: View {
       if rows.count > 5 {
         Button(expanded ? "Daha az göster" : "Diğer \(rows.count-5) kaydı göster") {
           expanded.toggle()
+          selectedCard = "Günün akışı"
         }.buttonStyle(.plain).foregroundStyle(AppColors.accent)
       }
       Spacer(minLength: 0)
       HStack {
-        Menu {
-          Button("Görev") { book.new(.task, book.date) }
-          Button("Etkinlik") { book.new(.event, book.date) }
-          Button("Not") { book.new(.note) }
+        RecordChooser(title: "Yeni ekle") {
+          RecordType("Görev") { book.new(.task, book.date) }
+          RecordType("Etkinlik") { book.new(.event, book.date) }
+          RecordType("Not") { book.new(.note) }
           if book.isVisible(.finance) {
-            Button("Gider") { book.new(.movement) }
-            Button("Gelir") { book.new(.movement, action: .income) }
+            RecordType("Gider") { book.new(.movement) }
+            RecordType("Gelir") { book.new(.movement, action: .income) }
           }
-        } label: {
-          Label("Yeni ekle", systemImage: "plus")
-        }.menuStyle(.button).buttonStyle(BoardButton())
+        }.buttonStyle(BoardButton())
         Spacer()
         Button("Takvim ↗") { book.page = .calendar }.buttonStyle(BoardButton())
       }
@@ -497,6 +556,7 @@ struct Dashboard: View {
       HStack {
         Image(systemName: "square.and.pencil")
         Text("Hızlı not").font(AppTypography.heading(18))
+        Button("Notlar ↗") { book.page = .notes }.buttonStyle(BoardButton())
         Spacer()
         if !note.isEmpty { Button("Temizle") { note = "" }.buttonStyle(.plain).font(.caption) }
       }
@@ -509,7 +569,7 @@ struct Dashboard: View {
           if !Task.isCancelled { persist() }
         }
       }
-    }.paper(AppColors.note)
+    }.paper(AppColors.note).boardCard("Hızlı not")
   }
   func persist() {
     var x = book.snapshot.rows[noteID] ?? Entry(id: noteID, kind: .note, title: "Hızlı not")
@@ -518,30 +578,59 @@ struct Dashboard: View {
       book.save([x])
     }
   }
-  @ViewBuilder func upcoming(_ d: Date) -> some View {
-    let dates = book.schedule.filter {
-      [.important, .exam, .program, .vacation].contains($0.kind) && ($0.date ?? .distantPast) >= d
-    }.prefix(8)
-    if !dates.isEmpty {
-      VStack(alignment: .leading, spacing: 12) {
-        Text("Yaklaşan tarihler").font(AppTypography.heading(18))
-        ForEach(dates) { e in
-          if let date = e.date {
-            Button {
-              book.edit = e
-            } label: {
-              HStack {
-                Text(date.label("d MMM")).font(.callout.bold()).foregroundStyle(AppColors.accent)
-                Text(e.title)
-                Spacer()
-                Text("\(c.dateComponents([.day],from:d,to:date).day ?? 0) gün").foregroundStyle(
-                  AppColors.muted)
-              }.contentShape(Rectangle())
-            }.buttonStyle(.plain)
+  func upcoming(_ d: Date) -> some View {
+    let dates = Board.keyDates(book.items, from: d)
+    return HStack(spacing: 12) {
+      VStack(alignment: .leading, spacing: 4) {
+        Label("Yaklaşan", systemImage: "calendar.badge.clock").font(.callout.bold())
+        Button("Tarih ekle") {
+          book.new(.important, d)
+          book.edit?.allDay = true
+        }.buttonStyle(.plain).font(.caption.bold()).foregroundStyle(AppColors.accent)
+      }
+      Divider()
+      if dates.isEmpty {
+        Text("Önemli tarihler, sınavlar ve teslimler burada görünecek.").font(.caption)
+          .foregroundStyle(AppColors.muted).frame(maxWidth: .infinity, alignment: .leading)
+      } else {
+        ScrollView(.horizontal, showsIndicators: false) {
+          LazyHStack(spacing: 12) {
+            ForEach(dates.prefix(16)) { x in
+              if let date = x.keyDate {
+                let days = c.dateComponents([.day], from: d, to: c.day(date)).day ?? 0
+                let tone = days <= 2 ? AppColors.orange : AppColors.accent
+                Button {
+                  if x.trip != nil {
+                    pickedTrip = x.id
+                    tab = .travel
+                  } else {
+                    book.edit = x
+                  }
+                } label: {
+                  HStack(spacing: 9) {
+                    VStack(spacing: 0) {
+                      Text(date.label("d")).font(.system(size: 17, weight: .bold, design: .rounded))
+                      Text(date.label("MMM")).font(.caption2.bold())
+                    }.frame(width: 44, height: 43).foregroundStyle(tone).background(
+                      tone.opacity(0.14), in: RoundedRectangle(cornerRadius: 11))
+                    VStack(alignment: .leading, spacing: 3) {
+                      Text(x.title).font(.callout.bold()).lineLimit(1)
+                      Text(
+                        (days == 0 ? "Bugün" : days == 1 ? "Yarın" : String(days) + " gün sonra")
+                          + (!x.allDay && x.deadline == nil ? " · " + date.clock : "")
+                      ).font(.caption.bold()).foregroundStyle(tone)
+                    }
+                  }.frame(width: 198, alignment: .leading).contentShape(Rectangle())
+                }.buttonStyle(.plain).help(x.title)
+              }
+            }
           }
-        }
-      }.paper()
-    }
+        }.frame(height: 46)
+      }
+    }.padding(.horizontal, 13).padding(.vertical, 9).background(
+      AppColors.sheet, in: RoundedRectangle(cornerRadius: 16)
+    )
+    .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(AppColors.accent.opacity(0.48)) }
   }
   func review(_ d: Date, _ stats: Metrics) -> some View {
     DisclosureGroup(isExpanded: $reviewing) {
@@ -670,5 +759,58 @@ struct Focus: View {
       list.append(y)
     }
     book.save(list)
+  }
+}
+
+private struct ModuleCards: View {
+  @EnvironmentObject var book: BookModel
+  @Environment(\.boardSelection) private var selection
+  let rows: [Entry]
+  let width: CGFloat
+  var body: some View {
+    let pages: [Page] = Page.optional.filter { $0 != .finance && book.isVisible($0) }
+    let count = max(1, min(pages.count, Int(width / 148)))
+    let lines = max(1, (pages.count + count - 1) / count)
+    let columns = max(1, (pages.count + lines - 1) / lines)
+    if !pages.isEmpty {
+      LazyVGrid(
+        columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: columns), spacing: 8
+      ) {
+        ForEach(pages) { page in
+          let selected = selection.wrappedValue == page.rawValue
+          let plans = rows.filter {
+            Page.module($0) == page && $0.kind.scored && ($0.done || $0.open)
+          }
+          Button {
+            selection.wrappedValue = page.rawValue
+            book.page = page
+          } label: {
+            HStack(spacing: 6) {
+              Image(systemName: page.icon).foregroundStyle(AppColors.accent)
+              Text(page.rawValue).font(.system(size: 12, weight: .semibold))
+              Spacer(minLength: 0)
+              if !plans.isEmpty {
+                Text("\(plans.filter(\.done).count)/\(plans.count)").font(
+                  .caption.monospacedDigit())
+              }
+              Image(systemName: selected ? "checkmark.circle.fill" : "arrow.up.right")
+                .font(.caption.bold()).foregroundStyle(
+                  selected ? AppColors.accent : AppColors.muted)
+            }.lineLimit(1).minimumScaleFactor(0.72).padding(.horizontal, 10)
+              .frame(maxWidth: .infinity, minHeight: 42)
+              .background(
+                selected ? AppColors.glow : AppColors.sheet, in: RoundedRectangle(cornerRadius: 13)
+              )
+              .overlay {
+                RoundedRectangle(cornerRadius: 13).strokeBorder(
+                  selected ? AppColors.accent : AppColors.rim.opacity(0.7),
+                  lineWidth: selected ? 2 : 0.7)
+              }.contentShape(Rectangle())
+          }.buttonStyle(.plain).help(page.rawValue).accessibilityLabel(page.rawValue)
+            .accessibilityValue(selected ? "Son açılan" : "")
+            .accessibilityAddTraits(selected ? .isSelected : [])
+        }
+      }
+    }
   }
 }

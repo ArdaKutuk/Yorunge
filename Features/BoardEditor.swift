@@ -6,42 +6,116 @@ struct CaptureSheet: View {
   let day: Date
   @Binding var draft: String
   @State private var saving = false
+  @State private var excluded = Set<Int>()
+  @State private var allowRepeats = false
   var body: some View {
     let parsed = Result { try Board.capture(draft, on: day) }
+    let rows = (try? parsed.get()) ?? []
+    let duplicates = Set(
+      rows.indices.filter { i in
+        book.items.contains { Board.samePlan(rows[i], $0) }
+          || rows[..<i].contains { Board.samePlan(rows[i], $0) }
+      })
+    let chosen = rows.indices.filter {
+      !excluded.contains($0) && (allowRepeats || !duplicates.contains($0))
+    }
     NavigationStack {
-      Form {
-        Section("Her satır bir görev · " + day.label("d MMMM yyyy")) {
-          TextEditor(text: $draft).frame(minHeight: 90)
-          Text("Saat yazmadığın satırlar tüm güne eklenir.").font(.caption).foregroundStyle(
-            .secondary)
-        }
-        Section("Önizleme") {
-          switch parsed {
-          case .success(let tasks):
-            ForEach(tasks) { task in
-              LabeledContent(task.title, value: task.allDay ? "Tüm gün" : task.start?.clock ?? "")
-            }
-          case .failure(let error): Text(error.localizedDescription).foregroundStyle(.secondary)
+      ScrollView {
+        VStack(alignment: .leading, spacing: 14) {
+          HStack {
+            Text(day.label("d MMMM yyyy")).font(.headline)
+            Spacer()
+            Text("Her satır bir kayıt").font(.caption)
           }
-        }
-      }.formStyle(.grouped).navigationTitle("Aklımdakiler")
+          TextEditor(text: $draft).scrollContentBackground(.hidden).padding(10)
+            .frame(minHeight: 115).background(
+              AppColors.sheet, in: RoundedRectangle(cornerRadius: 14)
+            )
+            .onChange(of: draft) { _, _ in
+              excluded = []
+              allowRepeats = false
+            }
+          LazyVGrid(columns: [GridItem(.adaptive(minimum: 100))]) {
+            ForEach(
+              ["yarın", "09:30", "30dk", "!", "#İş", "not:", "gelen:", "etkinlik:"], id: \.self
+            ) { tag in
+              Button(tag) {
+                let last =
+                  draft.lastIndex(of: "\n").map { draft.index(after: $0) } ?? draft.startIndex
+                draft.insert(contentsOf: tag + " ", at: last)
+              }.buttonStyle(BoardButton()).help("Son satırın başına ekle")
+            }
+          }
+          Text("Örnek  •  yarın 09:30 30dk ! #İş Sunumu hazırla").font(.caption).foregroundStyle(
+            AppColors.muted)
+          if !duplicates.isEmpty {
+            Toggle(
+              "Yinelenen kayıtları da ekle (" + String(duplicates.count) + ")", isOn: $allowRepeats)
+          }
+          if case .failure(let error) = parsed {
+            Text(error.localizedDescription).foregroundStyle(AppColors.orange)
+          }
+          ForEach(rows.indices, id: \.self) { i in
+            let x = rows[i]
+            let skip = duplicates.contains(i) && !allowRepeats
+            let collision =
+              x.start != nil && !x.allDay && x.kind != .note
+              && (book.day(x.start!).contains {
+                !$0.allDay && $0.open && Schedule.overlap(x, $0, gap: 0)
+              }
+                || rows.indices.contains { j in
+                  j != i && chosen.contains(j) && rows[j].kind != .note && !rows[j].allDay
+                    && Schedule.overlap(x, rows[j], gap: 0)
+                })
+            Button {
+              if !excluded.insert(i).inserted { excluded.remove(i) }
+            } label: {
+              HStack {
+                Image(systemName: chosen.contains(i) ? "checkmark.circle.fill" : "circle")
+                  .foregroundStyle(AppColors.accent)
+                VStack(alignment: .leading, spacing: 4) {
+                  Text((x.priority == 5 ? "★ " : "") + x.title).font(.headline)
+                  Text(detail(x)).font(.caption).foregroundStyle(AppColors.muted)
+                  if skip || collision {
+                    Text(skip ? "Yinelenen kayıt" : "Saat çakışması").font(.caption.bold())
+                      .foregroundStyle(AppColors.orange)
+                  }
+                }
+              }.paper(padding: 12)
+            }.buttonStyle(.plain).disabled(skip)
+          }
+        }.padding(18)
+      }.background(BoardBackdrop()).navigationTitle("Aklımdakiler")
         .toolbar {
-          ToolbarItem(placement: .cancellationAction) { Button("Vazgeç") { dismiss() } }
+          ToolbarItem(placement: .cancellationAction) {
+            Button("Kapat") { dismiss() }.disabled(saving)
+          }
           ToolbarItem(placement: .confirmationAction) {
-            Button("Planıma ekle") {
-              guard case .success(let tasks) = parsed else { return }
+            Button("Ekle (" + String(chosen.count) + ")") {
               saving = true
-              book.save(tasks, onFailure: { saving = false }) {
-                draft = ""
+              let remaining = draft.split(whereSeparator: \.isNewline).map {
+                $0.trimmingCharacters(in: .whitespaces)
+              }.filter { !$0.isEmpty }.enumerated().filter { !chosen.contains($0.offset) }.map(
+                \.element
+              ).joined(separator: "\n")
+              book.save(chosen.map { rows[$0] }, onFailure: { saving = false }) {
+                draft = remaining
                 dismiss()
               }
-            }.disabled((try? parsed.get()) == nil || saving)
+            }.disabled(chosen.isEmpty || saving).keyboardShortcut(.return, modifiers: .command)
           }
         }
-    }.modifier(Issue()).interactiveDismissDisabled(saving)
+    }.disabled(saving).modifier(Issue()).interactiveDismissDisabled(saving)
       #if os(macOS)
-        .frame(width: 480, height: 430)
+        .frame(minWidth: 520, idealWidth: 580, minHeight: 510, idealHeight: 610)
       #endif
+  }
+  func detail(_ x: Entry) -> String {
+    let when =
+      x.start.map { $0.label("d MMM") + (x.allDay ? " · Tüm gün" : " · " + $0.clock) }
+      ?? "Gelen kutusu"
+    return [x.kind.rawValue, when, x.estimate > 0 ? String(x.estimate) + " dk" : "", x.category]
+      .filter { !$0.isEmpty }.joined(separator: " · ")
   }
 }
 

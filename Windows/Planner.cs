@@ -69,10 +69,23 @@ public class Planner : Window {
         p.Children.Add(box);
         return box;
     }
-    static StackPanel Card(Panel parent, string title) {
+    string activeCard;
+    Border activeBorder;
+    void SelectCard(string key, Border card) {
+        if(activeBorder!=null) activeBorder.BorderBrush=Brushes.Transparent;
+        activeCard=key;
+        activeBorder=card;
+        card.BorderBrush=Mint;
+    }
+    StackPanel Card(Panel parent, string title, string key=null) {
         var p = new StackPanel();
-        parent.Children.Add(new Border { Child=p, Background=ColorOf("162D2A"), CornerRadius=new CornerRadius(18),
-            Padding=new Thickness(17), Margin=new Thickness(0,8,0,8) });
+        key=key??title;
+        var card=new Border { Child=p, Background=ColorOf("162D2A"), CornerRadius=new CornerRadius(18),
+            Padding=new Thickness(15), Margin=new Thickness(0,8,0,8), BorderThickness=new Thickness(2) };
+        parent.Children.Add(card);
+        card.PreviewMouseLeftButtonDown+=delegate { SelectCard(key,card); };
+        card.GotKeyboardFocus+=delegate { SelectCard(key,card); };
+        if(activeCard==key) SelectCard(key,card);
         Label(p,title,19,Mint).FontWeight=FontWeights.SemiBold;
         return p;
     }
@@ -94,12 +107,13 @@ public class Planner : Window {
     void UpdateView() { Save(); Draw(); }
     void Jump(DateTime d) { date=d.Date; Draw(); }
     void Draw() {
+        activeBorder=null;
         page.Children.Clear();
         var nav=Row(page);
         Label(nav,"◉  Yörünge     ",24,Mint).FontWeight=FontWeights.Bold;
         foreach(var name in new[]{"Gün","Hafta","Yıl"}) {
             int index=nav.Children.Count-1;
-            ButtonFor(nav,name,delegate { tab=index; Draw(); },tab==index);
+            ButtonFor(nav,tab==index?"✓ "+name:name,delegate { activeCard=null; tab=index; Draw(); },tab==index);
         }
         var intro=new CheckBox { Content="Açılış animasyonu", Foreground=White, IsChecked=plan.Intro,
             Margin=new Thickness(18,13,0,0) };
@@ -123,7 +137,7 @@ public class Planner : Window {
     }
     void Daily() {
         var tasks=plan.Tasks.Where(t=>t.Day==Key(date)).OrderBy(t=>t.Done).ThenByDescending(t=>t.Important).ToList();
-        var p=Card(page,"Günün planı     "+tasks.Count(t=>t.Done)+" / "+tasks.Count);
+        var p=Card(page,"Günün planı     "+tasks.Count(t=>t.Done)+" / "+tasks.Count,"tasks");
         var row=Row(p);
         var input=Field(row,380);
         input.AcceptsReturn=true;
@@ -282,6 +296,10 @@ public class Planner : Window {
                     w.plan.Habits[0].Days.Add(Key(w.date));
                     w.Record().Notes="İyi"; w.UpdateView();
                     w.Show();
+                    var first=w.page.Children.OfType<Border>().First();
+                    w.SelectCard("tasks",first);
+                    w.Draw();
+                    if(w.activeBorder==null || w.activeBorder==first || w.activeBorder.BorderBrush!=Mint) return 3;
                     for(int i=0;i<3;i++) { w.tab=i; w.Draw(); w.UpdateLayout(); }
                     w.Save();
                     var other=new Planner(file);

@@ -24,7 +24,7 @@ def configurations(name,options):
 sources=sorted([str(p) for folder in ['App','Core','Data','Domain','Features','SharedUI'] for p in Path(folder).glob('*.swift')])
 widgets=['Widgets/Attributes.swift','Widgets/YorungeWidgets.swift']
 ui=['UITests/YorungeTests.swift']
-resources=['Resources/Holidays.json','Resources/Orbit.png','Resources/Opening.mp4','Resources/Orbit.icns','Resources/Assets.xcassets']
+resources=['Resources/Holidays.json','Resources/Orbit.png','Resources/Travel.png','Resources/Opening.mp4','Resources/Orbit.icns','Resources/Assets.xcassets']
 refs={}
 for f in sources+widgets+ui+resources:
     refs[f]=put(f,'PBXFileReference',path=f,sourceTree='<group>',lastKnownFileType='sourcecode.swift' if f.endswith('swift') else {'.json':'text.json','.png':'image.png','.mp4':'file','.icns':'image.icns','.xcassets':'folder.assetcatalog'}[Path(f).suffix])

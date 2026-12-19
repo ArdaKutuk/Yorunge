@@ -167,6 +167,22 @@ struct DailyTrackers: View {
   var checkIn: some View {
     BoardTile("Nasılım?", "heart.fill", highlight: true) {
       rating("Ruh hâli", "mood", ["cloud.rain", "cloud", "cloud.sun", "sun.max", "sparkles"])
+      LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 5) {
+        ForEach(["Sakin", "Huzurlu", "Gergin", "Sinirli", "Mutlu", "Yorgun"], id: \.self) {
+          emotion in
+          let on = log["emotion"] == emotion
+          Button {
+            book.updateJournal(log) { $0["emotion"] = $0["emotion"] == emotion ? "" : emotion }
+          } label: {
+            Text(emotion).font(.system(size: 11, weight: .semibold)).lineLimit(1)
+              .minimumScaleFactor(0.75)
+              .frame(maxWidth: .infinity, minHeight: 24).foregroundStyle(
+                on ? AppColors.canvas : AppColors.ink
+              )
+              .background(on ? AppColors.lime : AppColors.chip, in: Capsule())
+          }.buttonStyle(.plain).disabled(future).accessibilityAddTraits(on ? .isSelected : [])
+        }
+      }
       rating(
         "Enerji", "energy",
         [

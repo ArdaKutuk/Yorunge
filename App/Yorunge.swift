@@ -2,13 +2,11 @@ import SwiftUI
 
 @main struct YorungeApp: App {
   @StateObject private var book = BookModel()
-  @AppStorage("menu") var menu = true
   var body: some Scene {
     WindowGroup("Yörünge", id: "main") { Root().environmentObject(book) }
       #if os(macOS)
         .defaultSize(width: 1210, height: 845)
         .commands {
-          SidebarCommands()
           CommandGroup(replacing: .newItem) {
             Button("Yeni görev") { book.new(.task) }.keyboardShortcut("n")
             Button("Yeni etkinlik") { book.new(.event, Date()) }.keyboardShortcut("e")
@@ -22,13 +20,6 @@ import SwiftUI
           }
         }
       #endif
-    #if os(macOS)
-      MenuBarExtra(isInserted: $menu) {
-        QuickMenu().environmentObject(book)
-      } label: {
-        Image(nsImage: OrbitMark.menuIcon).accessibilityLabel("Yörünge")
-      }
-    #endif
   }
 }
 struct Root: View {
@@ -101,56 +92,23 @@ struct Root: View {
     }
   }
   @ViewBuilder var navigation: some View {
-    #if os(macOS)
-      Group {
-        if book.page == .home {
-          NavigationStack { Dashboard().journalPage().toolbar(.visible, for: .windowToolbar) }
-        } else {
-          NavigationSplitView {
-            JournalSidebar().navigationSplitViewColumnWidth(min: 192, ideal: 213, max: 258)
-          } detail: {
-            NavigationStack { screen(book.page).id(book.page) }
-          }
-        }
-      }.frame(minWidth: 740, minHeight: 500)
-    #else
-      TabView(
-        selection: Binding(
-          get: { tab(book.page) },
-          set: { book.page = [Page.home, .calendar, .focus, .notes, .settings][$0] })
-      ) {
-        NavigationStack { screen(.home) }.tabItem { Label("Bugün", systemImage: "house") }.tag(0)
-        NavigationStack { screen(.calendar) }.tabItem { Label("Takvim", systemImage: "calendar") }
-          .tag(1)
-        NavigationStack { screen(.focus) }.tabItem { Label("Odak", systemImage: "timer") }.tag(2)
-        NavigationStack { screen(.notes) }.tabItem { Label("Notlar", systemImage: "note.text") }
-          .tag(3)
-        NavigationStack {
-          selector([.inbox] + Page.optional.filter(book.isVisible) + [.stats, .trash, .settings])
-        }.tabItem { Label("Diğer", systemImage: "ellipsis") }.tag(4)
-      }
-    #endif
-  }
-  func tab(_ p: Page) -> Int {
-    p == .home ? 0 : p == .calendar ? 1 : p == .focus ? 2 : p == .notes ? 3 : 4
-  }
-  func selector(_ pages: [Page]) -> some View {
-    List(pages) { p in
-      NavigationLink {
-        screen(p)
-      } label: {
-        Label(p.rawValue, systemImage: p.icon)
-      }
+    NavigationStack(
+      path: Binding(
+        get: { book.page == .home ? [Page]() : [book.page] },
+        set: { book.page = $0.last ?? .home }
+      )
+    ) {
+      Dashboard().journalPage()
+        .navigationDestination(for: Page.self) { page in screen(page) }
+        #if os(macOS)
+          .toolbar(.visible, for: .windowToolbar)
+        #else
+          .navigationBarTitleDisplayMode(.inline)
+        #endif
     }
-    .navigationDestination(
-      isPresented: Binding(
-        get: { pages.contains(book.page) && book.page != .settings },
-        set: {
-          if !$0 && pages.contains(book.page) {
-            book.page = .settings
-          }
-        })
-    ) { screen(book.page) }
+    #if os(macOS)
+      .frame(minWidth: 740, minHeight: 500)
+    #endif
   }
   @ViewBuilder func screen(_ page: Page) -> some View {
     Group {
@@ -166,59 +124,19 @@ struct Root: View {
       case .settings: Preferences()
       case .trash: Trash()
       }
-    }.journalPage().navigationTitle(page == .home ? "Yörünge" : page.rawValue).toolbar {
-      ToolbarItemGroup {
-        #if os(macOS)
-          if page != .home {
-            Button {
-              book.page = .home
-            } label: {
-              Label("Ana Sayfa", systemImage: "house")
-            }
-          }
-        #endif
-        Button {
-          book.new(.task)
-        } label: {
-          Label("Görev ekle", systemImage: "plus")
-        }.accessibilityIdentifier("newTask")
+    }.journalPage().navigationTitle(page.rawValue)
+      #if os(iOS)
+        .toolbar(.visible, for: .navigationBar)
+        .navigationBarTitleDisplayMode(.inline)
+      #endif
+      .toolbar {
+        ToolbarItemGroup {
+          Button {
+            book.new(.task)
+          } label: {
+            Label("Görev ekle", systemImage: "plus")
+          }.accessibilityIdentifier("newTask")
+        }
       }
-    }
   }
 }
-#if os(macOS)
-  struct QuickMenu: View {
-    @EnvironmentObject var book: BookModel
-    @Environment(\.openWindow) var open
-    func show(_ page: Page) {
-      book.page = page
-      open(id: "main")
-      NSApp.activate(ignoringOtherApps: true)
-    }
-    var body: some View {
-      if book.unlocked {
-        TimelineView(.periodic(from: .now, by: 60)) { t in
-          ForEach(Array(book.day(t.date).filter { ($0.finish ?? .distantPast) > t.date }.prefix(2)))
-          { x in
-            Text(
-              "\(x.date?.clock ?? "")  \(x.title) · \(max(0,Int((x.finish ?? t.date).timeIntervalSince(t.date)/60))) dk"
-            )
-          }
-          if let s = book.session { Text("Odak · \(FocusClock.seconds(s,t.date)/60) dk") }
-        }
-        Button("Yeni görev") {
-          show(.home)
-          book.new(.task)
-        }
-        if book.isVisible(.finance) {
-          Button("Yeni gider") {
-            show(.finance)
-            book.new(.movement)
-          }
-        }
-        Button("Takvim") { show(.calendar) }
-      }
-      Button("Yörünge’yi aç") { show(.home) }
-    }
-  }
-#endif

@@ -33,7 +33,7 @@ struct Workout: View {
         } else {
           Text(x.running!, style: .timer)
         }
-        Menu("Egzersiz seç") {
+        DisclosureGroup("Egzersiz seç") {
           ForEach(book.items.filter { $0.kind == .exercise }.sorted { $0["order"] < $1["order"] }) {
             y in Button(y.title) { name = y.title }
           }

@@ -100,6 +100,12 @@ struct WeekBoard: View {
             Capsule().fill(AppColors.accent).frame(
               width: 14, height: max(2, 88 * CGFloat(value) / CGFloat(top)))
             Text(dates[i].label("EEEEE"))
+            if key == "mood" {
+              let emotion = book.journal[Board.key(dates[i])]?["emotion"] ?? ""
+              Text(emotion.isEmpty ? "–" : emotion).font(.caption2).lineLimit(1).minimumScaleFactor(
+                0.55
+              ).foregroundStyle(AppColors.accent)
+            }
           }.frame(maxWidth: .infinity).font(.caption)
         }
       }

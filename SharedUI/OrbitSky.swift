@@ -91,25 +91,3 @@ struct OrbitMark: View {
     }.frame(width: 38, height: 36).accessibilityHidden(true)
   }
 }
-
-#if os(macOS)
-extension OrbitMark {
-  static let menuIcon: NSImage = {
-    let icon = NSImage(size: NSSize(width: 22, height: 18), flipped: false) { _ in
-      NSColor.black.set()
-      NSBezierPath(ovalIn: NSRect(x: 4.6, y: 2.6, width: 12.8, height: 12.8)).fill()
-      NSBezierPath(ovalIn: NSRect(x: 15, y: 14.6, width: 3, height: 3)).fill()
-      let ring = NSBezierPath(ovalIn: NSRect(x: -10.4, y: -3.3, width: 20.8, height: 6.6))
-      var transform = AffineTransform()
-      transform.translate(x: 11, y: 9)
-      transform.rotate(byDegrees: 28)
-      ring.transform(using: transform)
-      ring.lineWidth = 1.7
-      ring.stroke()
-      return true
-    }
-    icon.isTemplate = true
-    return icon
-  }()
-}
-#endif

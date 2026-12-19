@@ -33,6 +33,8 @@
 	<string>3</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Seçtiğin Mail iletilerinin konusunu, gönderenini ve bağlantısını önizleyip görev olarak kaydetmek için izin gerekiyor.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>Seçtiğiniz takvimlerdeki etkinlikleri almak ve işaretlediğiniz planları yazmak için izin gerekiyor.</string>
 	<key>NSFaceIDUsageDescription</key>

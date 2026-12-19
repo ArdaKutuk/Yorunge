@@ -161,3 +161,64 @@ import EventKit
       })
   }
 }
+
+#if os(macOS)
+  import AppKit
+
+  @MainActor enum MailBridge {
+    static func readSelection() throws -> [MailSelection] {
+      guard
+        !NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.mail").isEmpty
+      else {
+        throw Problem("Önce Apple Mail’i aç ve göreve dönüştüreceğin iletileri seç.")
+      }
+      let source = """
+        tell application id "com.apple.mail"
+            set chosenMessages to selection
+            if (count of chosenMessages) > 50 then error number -2701
+            set selectedInfo to {}
+            repeat with anItem in chosenMessages
+                set mailSubject to subject of anItem
+                set mailSender to sender of anItem
+                set mailKey to message id of anItem
+                if mailSubject is missing value then set mailSubject to ""
+                if mailSender is missing value then set mailSender to ""
+                if mailKey is missing value then set mailKey to ""
+                set end of selectedInfo to {mailKey, mailSubject, mailSender}
+            end repeat
+            return selectedInfo
+        end tell
+        """
+      guard let script = NSAppleScript(source: source) else {
+        throw Problem("Mail bağlantısı hazırlanamadı.")
+      }
+      var error: NSDictionary?
+      let result = script.executeAndReturnError(&error)
+      if let error {
+        switch error[NSAppleScript.errorNumber] as? Int {
+        case -1743:
+          throw Problem(
+            "Sistem Ayarları → Gizlilik ve Güvenlik → Otomasyon bölümünde Yörünge için Mail iznini aç."
+          )
+        case -2701: throw Problem("Bir kerede en fazla 50 ileti seç.")
+        default:
+          throw Problem("Seçili iletiler alınamadı. Mail’de iletileri tek tek seçip yeniden dene.")
+        }
+      }
+      guard result.numberOfItems > 0 else {
+        throw Problem("Mail’de en az bir ileti seç, ardından tekrar dene.")
+      }
+      let items = (1...result.numberOfItems).compactMap { i -> MailSelection? in
+        guard let row = result.atIndex(i), let key = row.atIndex(1)?.stringValue else { return nil }
+        return MailSelection(
+          key: key, subject: row.atIndex(2)?.stringValue ?? "",
+          sender: row.atIndex(3)?.stringValue ?? "")
+      }
+      guard items.count == result.numberOfItems else {
+        throw Problem(
+          "Seçimde kimliği okunamayan ileti var. Diğer iletileri ayrı seçip yeniden dene.")
+      }
+      return items
+    }
+  }
+#endif

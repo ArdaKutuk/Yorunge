@@ -9,7 +9,7 @@ for platform in ['Mac','Phone','Widget']:
     if not widget:
         base.update(NSCalendarsFullAccessUsageDescription='Seçtiğiniz takvimlerdeki etkinlikleri almak ve işaretlediğiniz planları yazmak için izin gerekiyor.', NSFaceIDUsageDescription='Yörünge ve finans kayıtlarının kilidini açmak için Face ID kullanılır.', CFBundleURLTypes=[dict(CFBundleURLSchemes=['yorunge'])])
     if platform=='Mac':
-        base.update(CFBundleIconFile='Orbit.icns',LSMinimumSystemVersion='14.0',NSHighResolutionCapable=True)
+        base.update(NSAppleEventsUsageDescription='Seçtiğin Mail iletilerinin konusunu, gönderenini ve bağlantısını önizleyip görev olarak kaydetmek için izin gerekiyor.',CFBundleIconFile='Orbit.icns',LSMinimumSystemVersion='14.0',NSHighResolutionCapable=True)
         local=dict(base,CFBundleIdentifier='org.example.Yorunge',CFBundleExecutable='Yorunge')
         save('Mac.plist',local)
     else:
@@ -27,5 +27,5 @@ for platform in ['Mac','Phone','Widget']:
         ent['com.apple.developer.icloud-container-identifiers']=['$(YORUNGE_CLOUD)']
         ent['com.apple.developer.icloud-services']=['CloudKit']
         ent['com.apple.developer.aps-environment' if platform=='Mac' else 'aps-environment']='development'
-    if platform=='Mac':ent.update({'com.apple.security.personal-information.calendars':True,'com.apple.security.files.user-selected.read-write':True,'com.apple.security.network.client':True})
+    if platform=='Mac':ent.update({'com.apple.security.automation.apple-events':True,'com.apple.security.personal-information.calendars':True,'com.apple.security.files.user-selected.read-write':True,'com.apple.security.network.client':True})
     save(platform+'.entitlements',ent)

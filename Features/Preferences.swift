@@ -5,7 +5,6 @@ import UserNotifications
 struct Preferences: View {
   @EnvironmentObject var book: BookModel
   @AppStorage("appearance") var appearance = "Koyu"
-  @AppStorage("menu") var menu = true
   @AppStorage("zone") var zone = ""
   @AppStorage("initial") var initial = Page.home
   @AppStorage("clock12") var clock12 = false
@@ -134,9 +133,6 @@ struct Preferences: View {
       }
       step("firstHour", "İlk saat", 7, 0...12)
       step("lastHour", "Son saat", 24, 13...24)
-      #if os(macOS)
-        Toggle("Menü çubuğu", isOn: $menu)
-      #endif
     }
   }
   var security: some View {

@@ -17,6 +17,13 @@ enum Integrity {
         where purge.contains(id) || (e.deleted == nil && rows[id]?.deleted != nil) {
           throw Problem("Bağlı finans kaydı var. Önce ilişkili işlemi düzenleyin.")
         }
+        if e.deleted == nil && e.kind == .statement, let id = m.account,
+          let edited = edits.first(where: { $0.id == id }), let prior = current.rows[id]?.money,
+          prior.type == .card
+            && (edited.money?.type != .card || edited.money?.currency != prior.currency)
+        {
+          throw Problem("Kartın bağlı ekstresi var. Önce ekstre bağlantısını düzenleyin.")
+        }
         if e.deleted == nil && e.kind == .movement {
           try Ledger.links(m, rows)
           if let id = m.goal, rows[id]?.kind != .goal || rows[id]?.money?.currency != m.currency {
@@ -34,6 +41,7 @@ enum Integrity {
       }
     }
     for e in edits where e.deleted == nil {
+      if e.kind.finance { try Ledger.checkBank(e, rows: rows) }
       var seen: Set<UUID> = [e.id]
       var next = e.parent
       while let id = next {
@@ -225,5 +233,144 @@ extension Ledger {
           start: due, money: money))
     }
     return result
+  }
+}
+
+// Türkiye Bankalar Birliği, Eylül 2026, mevduat bankaları şube sayıları.
+enum BankCatalog {
+  static let names = [
+    "Ziraat Bankası", "Halkbank", "İş Bankası", "VakıfBank", "Garanti BBVA", "Yapı Kredi", "Akbank",
+    "DenizBank", "TEB", "QNB",
+  ]
+  static let networks = ["TROY", "Visa", "Mastercard", "American Express", "Diğer"]
+  static func nextDay(_ number: Int, from date: Date, calendar c: Calendar = .book) -> Date? {
+    guard (1...31).contains(number), let month = c.dateInterval(of: .month, for: date) else {
+      return nil
+    }
+    for first in [month.start, month.end] {
+      let days = c.range(of: .day, in: .month, for: first)?.count ?? 28
+      let day = c.day(first, min(number, days) - 1)
+      if day >= c.day(date) { return day }
+    }
+    return nil
+  }
+}
+extension Entry {
+  var bankName: String { self["institution"].isEmpty ? "Diğer hesaplar" : self["institution"] }
+  var accountLabel: String { self["institution"].isEmpty ? title : bankName + " · " + title }
+  var cardLabel: String {
+    let kind = money?.type == .card ? "Kredi kartı" : "Banka kartı"
+    return [kind, self["network"], self["last4"].isEmpty ? "" : "•••• " + self["last4"]].filter {
+      !$0.isEmpty
+    }.joined(separator: " · ")
+  }
+}
+extension Ledger {
+  static func checkBank(_ e: Entry, rows: [UUID: Entry]) throws {
+    guard let m = e.money else { return }
+    if e.kind == .account {
+      let digits = e["last4"]
+      guard digits.isEmpty || (digits.count == 4 && digits.allSatisfy { $0.isASCII && $0.isNumber })
+      else {
+        throw Problem("Kartın yalnızca son dört hanesini girin.")
+      }
+      for key in ["cutDay", "dueDay"] where !e[key].isEmpty {
+        guard let day = Int(e[key]), (1...31).contains(day) else {
+          throw Problem("Ayın 1 ile 31 arasında bir gününü seçin.")
+        }
+      }
+      if m.type == .card && (m.limit < 0 || m.limit.isNaN) {
+        throw Problem("Kart limiti negatif olamaz.")
+      }
+    }
+    if e.kind == .statement {
+      guard let id = m.account, let card = rows[id], card.kind == .account,
+        card.money?.type == .card,
+        card.money?.currency == m.currency, card.deleted == nil
+      else { throw Problem("Ekstre için aynı para biriminde bir kredi kartı seçin.") }
+      guard let cut = e.start, let due = e.deadline,
+        Calendar.book.day(due) >= Calendar.book.day(cut),
+        m.minimum >= 0, m.minimum <= m.amount
+      else {
+        throw Problem(
+          "Kesim ve son ödeme tarihlerini, ekstre tutarını ve asgari ödemeyi denetleyin.")
+      }
+    }
+  }
+  // The user supplies the total payable. No inferred interest or bank transactions.
+  static func paymentPlan(_ e: Entry) throws -> [Entry] {
+    guard let m = e.money, m.action == .debt, e.kind == .movement, !e["loanParts"].isEmpty else {
+      return try purchasePlan(e)
+    }
+    guard e.revision == 0, let count = Int(e["loanParts"]), let first = e.start, e.rule == nil,
+      e.status == .planned
+    else {
+      throw Problem(
+        "Taksit planı için ilk vadeyi girin, Planlandı durumunu seçin ve tekrarı kapatın.")
+    }
+    let parts = try installments(m.amount, count, m.currency)
+    return try parts.enumerated().map { i, amount in
+      guard let due = Calendar.book.date(byAdding: .month, value: i, to: first) else {
+        throw Problem("Vade tarihi geçersiz.")
+      }
+      var part = e
+      if i > 0 { part.id = UUID.stable(e.id.uuidString + "-loan-" + String(i)) }
+      part.title = e.title + " · " + String(i + 1) + "/" + String(count)
+      part.start = due
+      part.end = nil
+      part.deadline = nil
+      part.money?.amount = amount
+      part.fields.removeValue(forKey: "loanParts")
+      return part
+    }
+  }
+}
+
+struct FinanceHistory {
+  struct Month: Identifiable {
+    let id: Date
+    var income: Decimal = 0
+    var expense: Decimal = 0
+  }
+  var months: [Month]
+  var categories = [String: Decimal]()
+  var recent = [Entry]()
+  var upcoming = [Entry]()
+  init(_ records: [Entry], currency: Currency, now: Date = .now, calendar c: Calendar = .book) {
+    let thisMonth = c.dateInterval(of: .month, for: now)!.start
+    months = (-5...0).map { Month(id: c.date(byAdding: .month, value: $0, to: thisMonth)!) }
+    var seen = Set<UUID>()
+    let rows = records.filter {
+      $0.deleted == nil && $0.money?.currency == currency && seen.insert($0.id).inserted
+    }
+    let moves = rows.filter { $0.kind == .movement && ($0.done || $0.open) }
+    let start = moves.compactMap(\.start).min() ?? now
+    for x in Schedule.expand(moves, start, c.day(now, 32), calendar: c) {
+      guard let m = x.money, let d = x.start else { continue }
+      if x.open {
+        if [.repay, .debt, .expense].contains(m.action) { upcoming.append(x) }
+        continue
+      }
+      guard d <= now else { continue }
+      recent.append(x)
+      guard let i = months.firstIndex(where: { c.isDate($0.id, equalTo: d, toGranularity: .month) })
+      else { continue }
+      switch m.action {
+      case .income: months[i].income += m.amount
+      case .expense, .purchase:
+        months[i].expense += m.amount
+        if d >= thisMonth {
+          categories[x.category.isEmpty ? "Diğer" : x.category, default: 0] += m.amount
+        }
+      case .refund: months[i].expense -= m.amount
+      default: break
+      }
+    }
+    recent.sort { ($0.start ?? .distantPast) > ($1.start ?? .distantPast) }
+    upcoming += rows.filter { $0.kind == .statement && $0.open && $0.deadline != nil }
+    upcoming.sort { Self.due($0) < Self.due($1) }
+  }
+  static func due(_ x: Entry) -> Date {
+    (x.kind == .statement ? x.deadline : x.start) ?? .distantFuture
   }
 }

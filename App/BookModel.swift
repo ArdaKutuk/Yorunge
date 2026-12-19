@@ -10,12 +10,6 @@ import SwiftUI
       ?? [Page.language, .academic, .graduate].map(\.rawValue))
       .compactMap(Page.init(rawValue:)).filter(Page.optional.contains))
   func isVisible(_ p: Page) -> Bool { !hiddenPages.contains(p) }
-  var navigationGroups: [(String, [Page])] {
-    Page.groups.compactMap { title, pages in
-      let visible = pages.filter(isVisible)
-      return visible.isEmpty ? nil : (title, visible)
-    }
-  }
   func setVisible(_ p: Page, _ visible: Bool) {
     guard Page.optional.contains(p) else { return }
     if visible { hiddenPages.remove(p) } else { hiddenPages.insert(p) }

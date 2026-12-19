@@ -30,14 +30,16 @@ struct Editor: View {
           TextField("Başlık", text: $e.title).accessibilityIdentifier("title")
           if !e.kind.finance && e.kind != .category {
             TextField("Kategori", text: $e.category)
-            Menu("Kategori seç") {
+            DisclosureGroup("Kategori seç") {
               ForEach(
                 book.categoryNames, id: \.self
               ) { v in Button(v) { e.category = v } }
             }
           }
-          Picker("Durum", selection: $e.status) {
-            ForEach(Status.allCases, id: \.self) { s in Text(status(s)).tag(s) }
+          if e.kind != .account {
+            Picker("Durum", selection: $e.status) {
+              ForEach(Status.allCases, id: \.self) { s in Text(status(s)).tag(s) }
+            }
           }
           if !e["series"].isEmpty {
             Picker("Değişiklik", selection: $scope) {
@@ -48,7 +50,9 @@ struct Editor: View {
         }
         if e.money != nil { MoneyFields(e: $e) }
         if e.kind != .category { dates }
-        if e.kind.scheduled || e.kind == .movement { recurrence }
+        if e.kind.scheduled || (e.kind == .movement && (e["loanParts"].isEmpty || repeating)) {
+          recurrence
+        }
         if e.kind.scheduled { planning }
         ExtraFields(e: $e)
         details
@@ -133,9 +137,35 @@ struct Editor: View {
           "Çalışma süresine kat",
           isOn: Binding(get: { e["study"] == "1" }, set: { e["study"] = $0 ? "1" : "" }))
       }
-      optionalDate("Başlangıç", $e.start, Date())
-      if let s = e.start { optionalDate("Bitiş", $e.end, s.addingTimeInterval(3600)) }
-      optionalDate("Son tarih", $e.deadline, e.start ?? Date())
+      if e.kind == .statement {
+        DatePicker(
+          "Hesap kesim tarihi", selection: Binding(get: { e.start ?? .now }, set: { e.start = $0 }),
+          displayedComponents: .date)
+        if let due = e.deadline {
+          DatePicker(
+            "Son ödeme tarihi",
+            selection: Binding(get: { e.deadline ?? due }, set: { e.deadline = $0 }),
+            displayedComponents: .date)
+        } else {
+          Button("Son ödeme tarihi seç") { e.deadline = e.start ?? Date() }
+        }
+      } else if e.kind == .movement && !e["loanParts"].isEmpty {
+        DatePicker(
+          "İlk taksit tarihi",
+          selection: Binding(get: { e.start ?? Date() }, set: { e.start = $0 }),
+          displayedComponents: .date)
+      } else if e.kind == .account && e.start != nil {
+        DatePicker(
+          "Açılış tarihi", selection: Binding(get: { e.start ?? Date() }, set: { e.start = $0 }),
+          displayedComponents: .date)
+        if e.deadline != nil || e.money?.type == .due || e.money?.type == .debt {
+          optionalDate("Vade", $e.deadline, e.start ?? Date())
+        }
+      } else {
+        optionalDate(e.kind == .account ? "Açılış tarihi" : "Başlangıç", $e.start, Date())
+        if let s = e.start { optionalDate("Bitiş", $e.end, s.addingTimeInterval(3600)) }
+        optionalDate("Son tarih", $e.deadline, e.start ?? Date())
+      }
       if !e.kind.finance {
         Picker("Saat dilimi", selection: $e.zone) {
           Text("Otomatik").tag("")
@@ -251,6 +281,15 @@ struct Editor: View {
   func check() {
     e.rule = repeating ? rule : nil
     if e.start == nil { e.end = nil }
+    if e.kind == .account, let m = e.money {
+      if e.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        e.title =
+          m.type == .debt && !e["loanType"].isEmpty ? e["loanType"] + " kredisi" : m.type.rawValue
+      }
+      if m.type != .card && e["network"].isEmpty { e["last4"] = "" }
+    }
+    if e.kind == .statement && e.start == nil { e.start = Calendar.book.day(.now) }
+    if e.kind == .statement && e.title.isEmpty { e.title = "Kart ekstresi" }
     if e.kind == .movement, var m = e.money {
       if !m.action.paired && !(m.action == .purchase && !e["parts"].isEmpty) { m.other = nil }
       if ![Action.save, .withdraw].contains(m.action) { m.goal = nil }
@@ -289,7 +328,7 @@ struct Editor: View {
     do {
       var changes = book.changes(e, scope)
       if e.kind == .movement && e.revision == 0 && e["series"].isEmpty {
-        changes = try Ledger.purchasePlan(e)
+        changes = try Ledger.paymentPlan(e)
       }
       book.save(changes, files: files, after: { dismiss() })
     } catch { book.message = error.localizedDescription }

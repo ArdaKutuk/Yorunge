@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct ItemRow: View {
+  @State private var expanded = false
   @EnvironmentObject var book: BookModel
   var e: Entry
   var now = Date()
@@ -68,84 +69,72 @@ struct ItemRow: View {
     }.fixedSize(horizontal: false, vertical: true)
   }
   var body: some View {
-    Group {
-      if !showDate {
-        timeline
-      } else {
-        HStack(spacing: AppSpacing.normal) {
-          if e.kind.scored || [.chapter, .requirement, .set].contains(e.kind) {
+    VStack(alignment: .leading, spacing: 6) {
+      HStack(spacing: 6) {
+        if !showDate {
+          timeline
+        } else {
+          HStack(spacing: AppSpacing.normal) {
+            if e.kind.scored || [.chapter, .requirement, .set].contains(e.kind) {
+              Button {
+                book.mark(e, e.done ? .planned : .done)
+              } label: {
+                Image(systemName: e.done ? AppIcons.check : "circle").foregroundStyle(
+                  e.done ? Color.green : .secondary)
+              }.buttonStyle(.plain).accessibilityLabel(e.done ? "Yeniden aç" : "Tamamla")
+            }
+            RoundedRectangle(cornerRadius: 2).fill(AppColors.color(e, book.items)).frame(
+              width: 4, height: 36)
             Button {
-              book.mark(e, e.done ? .planned : .done)
+              book.edit = e
             } label: {
-              Image(systemName: e.done ? AppIcons.check : "circle").foregroundStyle(
-                e.done ? Color.green : .secondary)
-            }.buttonStyle(.plain).accessibilityLabel(e.done ? "Yeniden aç" : "Tamamla")
-          }
-          RoundedRectangle(cornerRadius: 2).fill(AppColors.color(e, book.items)).frame(
-            width: 4, height: 36)
-          Button {
-            book.edit = e
-          } label: {
-            VStack(alignment: .leading, spacing: 3) {
-              if let d = e.date, e.kind.scheduled || e.kind.finance || e.kind == .focus {
+              VStack(alignment: .leading, spacing: 3) {
+                if let d = e.date, e.kind.scheduled || e.kind.finance || e.kind == .focus {
+                  Text(
+                    (showDate ? d.short + "  " : "")
+                      + (e.allDay ? "Tüm gün" : d.clock + (e.end.map { " – " + $0.clock } ?? ""))
+                  ).font(AppTypography.time)
+                }
+                Text(e.title).fontWeight(active ? .bold : .semibold).foregroundStyle(
+                  e.late(now) ? Color.red : AppColors.ink)
                 Text(
-                  (showDate ? d.short + "  " : "")
-                    + (e.allDay ? "Tüm gün" : d.clock + (e.end.map { " – " + $0.clock } ?? ""))
-                ).font(AppTypography.time)
+                  [
+                    e.category.isEmpty ? e.kind.rawValue : e.category,
+                    e.late(now) ? "Gecikti" : e.status.rawValue,
+                    active
+                      ? "\(Int((e.finish ?? now).timeIntervalSince(now)/60)) dk kaldı" : e["place"],
+                  ].filter { !$0.isEmpty }.joined(separator: " · ")
+                ).font(.caption).foregroundStyle(.secondary)
+              }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+            }.buttonStyle(.plain)
+            #if os(macOS)
+              if e.source == "apple-mail", let url = URL(string: e.link), url.scheme == "message" {
+                Link(destination: url) { Image(systemName: "envelope.open") }.help(
+                  "Apple Mail’de aç"
+                ).accessibilityLabel("Apple Mail’de aç")
               }
-              Text(e.title).fontWeight(active ? .bold : .semibold).foregroundStyle(
-                e.late(now) ? Color.red : AppColors.ink)
-              Text(
-                [
-                  e.category.isEmpty ? e.kind.rawValue : e.category,
-                  e.late(now) ? "Gecikti" : e.status.rawValue,
-                  active
-                    ? "\(Int((e.finish ?? now).timeIntervalSince(now)/60)) dk kaldı" : e["place"],
-                ].filter { !$0.isEmpty }.joined(separator: " · ")
-              ).font(.caption).foregroundStyle(.secondary)
-            }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-          }.buttonStyle(.plain)
-          if let url = URL(string: e.link), ["https", "http"].contains(url.scheme) {
-            Link(destination: url) { Image(systemName: "arrow.up.right.square") }
-              .accessibilityLabel(
-                "Kaynağı aç")
+            #endif
+            if let url = URL(string: e.link), ["https", "http"].contains(url.scheme) {
+              Link(destination: url) { Image(systemName: "arrow.up.right.square") }
+                .accessibilityLabel(
+                  "Kaynağı aç")
+            }
           }
         }
+        Button {
+          expanded.toggle()
+        } label: {
+          Image(systemName: expanded ? "chevron.up" : "chevron.down")
+            .font(.caption.bold()).frame(width: 26, height: 30).contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityLabel(expanded ? "İşlemleri gizle" : "Kayıt işlemleri")
+      }
+      if expanded {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 120))], spacing: 8) {
+          actions
+        }.buttonStyle(.bordered)
       }
     }.padding(.vertical, showDate ? 5 : 3).opacity(e.excluded ? 0.8 : 1)
       .listRowBackground(active ? Color.accentColor.opacity(0.12) : nil)
-      .contextMenu {
-        Button("Düzenle") { book.edit = e }
-        if let module = Page.module(e), book.isVisible(module) {
-          Button(module.rawValue + " bölümüne git") { book.page = module }
-        }
-        Button("Çoğalt") {
-          var copy = e
-          copy.id = UUID()
-          copy.revision = 0
-          copy.source = "local"
-          for key in [
-            "series", "ek", "calendar", "export", "occurrence", "fingerprint", "finished", "parts",
-          ] { copy[key] = "" }
-          copy.rule = nil
-          copy.status = .planned
-          copy.created = Date()
-          book.edit = copy
-        }
-        Button("Yarına ertele") {
-          var x = e
-          x.move(Calendar.book.dateByAddingDays(1, to: max(.now, e.date ?? .now)))
-          x.status = .delayed
-          book.edit = x
-        }
-        Button("İptal et") { book.mark(e, .cancelled) }
-        if let parent = e.parent, let p = book.snapshot.rows[parent], p.deleted == nil {
-          Button("Üst kaydı aç") { book.edit = p }
-        }
-        if e.id != UUID.stable("quick") {
-          Button("Çöpe taşı", role: .destructive) { book.remove(e) }
-        }
-      }
       .swipeActions {
         if e.id != UUID.stable("quick") {
           Button("Çöpe taşı", role: .destructive) { book.remove(e) }
@@ -153,14 +142,131 @@ struct ItemRow: View {
       }
       .draggable(e.id.uuidString)
   }
+  @ViewBuilder var actions: some View {
+    Button("Düzenle") { book.edit = e }
+    if let module = Page.module(e), book.isVisible(module) {
+      Button(module.rawValue + " bölümüne git") { book.page = module }
+    }
+    Button("Çoğalt") {
+      var copy = e
+      copy.id = UUID()
+      copy.revision = 0
+      copy.source = "local"
+      for key in [
+        "series", "ek", "calendar", "export", "occurrence", "fingerprint", "finished", "parts",
+      ] { copy[key] = "" }
+      copy.rule = nil
+      copy.status = .planned
+      copy.created = Date()
+      book.edit = copy
+    }
+    Button("Yarına ertele") {
+      var x = e
+      x.move(Calendar.book.dateByAddingDays(1, to: max(.now, e.date ?? .now)))
+      x.status = .delayed
+      book.edit = x
+    }
+    Button("İptal et") { book.mark(e, .cancelled) }
+    if let parent = e.parent, let p = book.snapshot.rows[parent], p.deleted == nil {
+      Button("Üst kaydı aç") { book.edit = p }
+    }
+    if e.id != UUID.stable("quick") {
+      Button("Çöpe taşı", role: .destructive) { book.remove(e) }
+    }
+  }
 }
+#if os(macOS)
+  private struct MailCapture: View {
+    @EnvironmentObject var book: BookModel
+    @State private var messages: [MailSelection] = []
+    @State private var picked = Set<UUID>()
+    @State private var preview = false
+    @State private var saving = false
+    @State private var skipped = 0
+    var body: some View {
+      HStack(spacing: 12) {
+        Image(systemName: "envelope.open.fill").font(.title2).foregroundStyle(AppColors.accent)
+        VStack(alignment: .leading, spacing: 4) {
+          Text("Apple Mail").font(.headline)
+          Text("Mail’de seçtiğin iletileri önizle ve göreve dönüştür.").font(.caption)
+            .foregroundStyle(AppColors.muted)
+        }
+        Spacer()
+        Button("Mail’den al") {
+          do {
+            let source = try MailBridge.readSelection()
+            messages = MailSelection.fresh(source, in: Array(book.snapshot.rows.values))
+            guard !messages.isEmpty else {
+              throw Problem("Bu iletiler zaten aktarılmış. Çöp Kutusu’nu da kontrol edebilirsin.")
+            }
+            skipped = source.count - messages.count
+            picked = Set(messages.map(\.id))
+            preview = true
+          } catch { book.message = error.localizedDescription }
+        }.buttonStyle(BoardButton(primary: true))
+      }.paper().sheet(
+        isPresented: $preview,
+        onDismiss: {
+          messages = []
+          picked = []
+        }
+      ) {
+        VStack(alignment: .leading, spacing: 14) {
+          Text("Mail’den Gelen Kutusu’na").font(.title2.bold())
+          Text("Konu, gönderen ve ileti bağlantısı kaydedilir. İletinin içeriği ve ekleri alınmaz.")
+            .foregroundStyle(AppColors.muted)
+          if skipped > 0 { Text(String(skipped) + " yinelenen ileti atlandı.").font(.caption) }
+          List(messages) { mail in
+            Toggle(
+              isOn: Binding(
+                get: { picked.contains(mail.id) },
+                set: { enabled in
+                  if enabled { picked.insert(mail.id) } else { picked.remove(mail.id) }
+                })
+            ) {
+              VStack(alignment: .leading) {
+                Text(mail.subject).font(.headline)
+                Text(mail.sender).font(.caption)
+              }
+            }
+          }
+          HStack {
+            Button("Vazgeç") { preview = false }
+            Spacer()
+            Button("Görev ekle (" + String(picked.count) + ")") {
+              let fresh = MailSelection.fresh(
+                messages.filter { picked.contains($0.id) }, in: Array(book.snapshot.rows.values))
+              guard !fresh.isEmpty else {
+                preview = false
+                return
+              }
+              saving = true
+              book.save(fresh.map(\.task), onFailure: { saving = false }) {
+                saving = false
+                preview = false
+              }
+            }.buttonStyle(JournalAction()).disabled(picked.isEmpty)
+          }
+        }.padding(20).frame(width: 540, height: 420).disabled(saving).interactiveDismissDisabled(
+          saving
+        )
+        .modifier(Issue())
+      }
+    }
+  }
+#endif
 struct Records: View {
   var kinds: [Kind]
   var rows: [Entry]
   var body: some View {
     List {
-      if kinds == [.task] { JournalHeading(page: .inbox).listRowSeparator(.hidden) }
-      AddMenu(kinds: kinds)
+      if kinds == [.task] {
+        JournalHeading(page: .inbox).listRowSeparator(.hidden)
+        #if os(macOS)
+          MailCapture().listRowSeparator(.hidden)
+        #endif
+      }
+      AddRecord(kinds: kinds)
       if rows.isEmpty { ContentUnavailableView("Henüz kayıt yok", systemImage: "tray") }
       ForEach(rows) { ItemRow(e: $0) }
     }
@@ -220,11 +326,11 @@ struct Agenda: View {
         book.date = c.date(byAdding: unit, value: 1, to: book.date)!
       }.labelStyle(.iconOnly).buttonStyle(.plain)
       Button("Bugün") { book.date = Date() }
-      Menu("Ekle", systemImage: "plus") {
+      RecordChooser(title: "Ekle") {
         ForEach([Kind.event, .task, .duty, .important, .vacation], id: \.self) { k in
-          Button(k.rawValue) { book.new(k, book.date) }
+          RecordType(k.rawValue) { book.new(k, book.date) }
         }
-      }.menuStyle(.button).buttonStyle(JournalAction()).menuIndicator(.hidden)
+      }.buttonStyle(JournalAction())
     }
   }
   func month(_ days: [Date], _ rows: [Entry]) -> some View {
@@ -264,7 +370,7 @@ struct Agenda: View {
       lastHour,
       rows.compactMap { $0.date.map { c.component(.hour, from: $0) + 1 } }.max() ?? lastHour)
     return GeometryReader { geometry in
-      let width = max(104, (geometry.size.width - 68) / CGFloat(days.count))
+      let width = max(82, (geometry.size.width - 68) / CGFloat(days.count))
       ScrollView([.horizontal, .vertical]) {
         LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
           Section {

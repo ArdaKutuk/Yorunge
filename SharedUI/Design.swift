@@ -72,18 +72,85 @@ enum Page: String, CaseIterable, Identifiable {
     ("YAŞAM", [.fitness, .finance]), ("ANALİZ", [.stats]), ("DİĞER", [.trash, .settings]),
   ]
 }
-struct AddMenu: View {
+// Finish dismissing the type chooser before presenting the editor.
+struct RecordChooser<Choices: View>: View {
+  let title: String
+  @ViewBuilder let choices: Choices
+  @State private var showing = false
+  @State private var pending: (() -> Void)?
+  var body: some View {
+    Button(title, systemImage: "plus") { showing = true }
+      .sheet(
+        isPresented: $showing,
+        onDismiss: {
+          let action = pending
+          pending = nil
+          action?()
+        }
+      ) {
+        VStack(alignment: .leading, spacing: 18) {
+          HStack {
+            Text("Yeni kayıt").font(.title2.bold())
+            Spacer()
+            Button("Vazgeç", role: .cancel) { showing = false }
+          }
+          ScrollView {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 138), spacing: 10)], spacing: 10) {
+              choices
+            }.environment(
+              \.chooseRecord,
+              { action in
+                pending = action
+                showing = false
+              })
+          }
+        }.padding(20).background(AppColors.canvas)
+          #if os(macOS)
+            .frame(width: 430, height: 340)
+          #else
+            .presentationDetents([.medium, .large])
+          #endif
+      }
+  }
+}
+private struct ChooseRecord: EnvironmentKey {
+  static let defaultValue: (@escaping () -> Void) -> Void = { action in action() }
+}
+extension EnvironmentValues {
+  fileprivate var chooseRecord: (@escaping () -> Void) -> Void {
+    get { self[ChooseRecord.self] }
+    set { self[ChooseRecord.self] = newValue }
+  }
+}
+struct RecordType: View {
+  @Environment(\.chooseRecord) private var choose
+  let title: String
+  let action: () -> Void
+  init(_ title: String, action: @escaping () -> Void) {
+    self.title = title
+    self.action = action
+  }
+  var body: some View {
+    Button {
+      choose(action)
+    } label: {
+      Label(title, systemImage: "plus.circle").font(.body.weight(.medium))
+        .foregroundStyle(AppColors.accent).padding(10)
+        .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
+        .background(AppColors.chip, in: RoundedRectangle(cornerRadius: 12))
+    }.buttonStyle(.plain)
+  }
+}
+struct AddRecord: View {
   @EnvironmentObject var book: BookModel
   var kinds: [Kind]
   var parent: Entry?
   var category: String? = nil
   var body: some View {
-    Menu {
+    RecordChooser(title: "Ekle") {
       ForEach(kinds, id: \.self) { kind in
-        Button(kind.rawValue) { book.new(kind, parent: parent, category: category) }
+        RecordType(kind.rawValue) { book.new(kind, parent: parent, category: category) }
       }
-    } label: {
-      Label("Ekle", systemImage: AppIcons.add)
     }
   }
 }
@@ -183,44 +250,6 @@ extension View {
     self.scrollContentBackground(.hidden).background(AppColors.canvas).tint(AppColors.accent)
   }
 }
-struct JournalSidebar: View {
-  @EnvironmentObject var book: BookModel
-  var body: some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: 18) {
-        HStack(spacing: 9) {
-          OrbitMark()
-          Text("Yörünge").font(AppTypography.heading(25)).tracking(-0.8)
-        }.padding(.leading, 9).padding(.vertical, 5)
-        ForEach(book.navigationGroups, id: \.0) { group in
-          VStack(alignment: .leading, spacing: 3) {
-            Text(group.0).font(.system(size: 10, weight: .semibold)).tracking(1.25)
-              .foregroundStyle(AppColors.muted).padding(.leading, 12).padding(.bottom, 4)
-            ForEach(group.1) { link($0) }
-          }
-        }
-      }.padding(.horizontal, 12).padding(.vertical, 15)
-    }.foregroundStyle(AppColors.ink).background(AppColors.margin.ignoresSafeArea())
-  }
-  func link(_ p: Page) -> some View {
-    let selected = book.page == p
-    return Button {
-      book.page = p
-    } label: {
-      HStack(spacing: 10) {
-        Image(systemName: p.icon).font(.system(size: 14, weight: .medium)).frame(width: 19)
-        Text(p.rawValue).font(.system(size: 13.5, weight: selected ? .semibold : .medium))
-          .lineLimit(1).minimumScaleFactor(0.85)
-        Spacer(minLength: 0)
-        if p == .focus && book.session != nil { Circle().fill(.orange).frame(width: 7, height: 7) }
-      }.foregroundStyle(selected ? Color.white : AppColors.ink)
-        .padding(.horizontal, 11).frame(minHeight: 34).contentShape(Rectangle())
-        .background(selected ? AppColors.binding : .clear, in: RoundedRectangle(cornerRadius: 9))
-    }.buttonStyle(.plain).accessibilityLabel(p.rawValue).accessibilityAddTraits(
-      selected ? .isSelected : [])
-  }
-}
-
 struct JournalHeading: View {
   let page: Page
   var body: some View {
