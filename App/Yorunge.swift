@@ -104,7 +104,7 @@ struct Root: View {
     #if os(macOS)
       Group {
         if book.page == .home {
-          NavigationStack { Dashboard().journalPage().toolbar(.hidden, for: .windowToolbar) }
+          NavigationStack { Dashboard().journalPage().toolbar(.visible, for: .windowToolbar) }
         } else {
           NavigationSplitView {
             JournalSidebar().navigationSplitViewColumnWidth(min: 192, ideal: 213, max: 258)

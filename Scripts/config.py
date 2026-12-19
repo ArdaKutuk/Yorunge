@@ -5,7 +5,7 @@ def save(name, value):
     Path('Resources/'+name).write_bytes(plistlib.dumps(value))
 for platform in ['Mac','Phone','Widget']:
     widget=platform=='Widget'
-    base=dict(CFBundleDevelopmentRegion='tr',CFBundleDisplayName='Yörünge',CFBundleExecutable='$(EXECUTABLE_NAME)',CFBundleIdentifier='$(PRODUCT_BUNDLE_IDENTIFIER)',CFBundleName='Yörünge',CFBundlePackageType='XPC!' if widget else 'APPL',CFBundleShortVersionString='1.0',CFBundleVersion='2' if platform=='Mac' else '1',CFBundleInfoDictionaryVersion='6.0')
+    base=dict(CFBundleDevelopmentRegion='tr',CFBundleDisplayName='Yörünge',CFBundleExecutable='$(EXECUTABLE_NAME)',CFBundleIdentifier='$(PRODUCT_BUNDLE_IDENTIFIER)',CFBundleName='Yörünge',CFBundlePackageType='XPC!' if widget else 'APPL',CFBundleShortVersionString='1.1' if platform=='Mac' else '1.0',CFBundleVersion='3' if platform=='Mac' else '1',CFBundleInfoDictionaryVersion='6.0')
     if not widget:
         base.update(NSCalendarsFullAccessUsageDescription='Seçtiğiniz takvimlerdeki etkinlikleri almak ve işaretlediğiniz planları yazmak için izin gerekiyor.', NSFaceIDUsageDescription='Yörünge ve finans kayıtlarının kilidini açmak için Face ID kullanılır.', CFBundleURLTypes=[dict(CFBundleURLSchemes=['yorunge'])])
     if platform=='Mac':

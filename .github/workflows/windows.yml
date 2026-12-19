@@ -1,0 +1,26 @@
+name: Windows
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'Windows/**'
+      - '.github/workflows/windows.yml'
+      - 'Resources/Opening.mp4'
+      - 'Docs/Icon.png'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - shell: powershell
+        run: ./Windows/build.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Yorunge-Windows
+          path: Build/Yorunge-Windows.exe
+          if-no-files-found: error
