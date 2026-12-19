@@ -100,12 +100,17 @@ struct Root: View {
   }
   @ViewBuilder var navigation: some View {
     #if os(macOS)
-      NavigationSplitView {
-        JournalSidebar().navigationSplitViewColumnWidth(min: 192, ideal: 213, max: 258)
-      } detail: {
-        NavigationStack { screen(book.page).id(book.page) }
-      }
-      .frame(minWidth: 740, minHeight: 500)
+      Group {
+        if book.page == .home {
+          NavigationStack { Dashboard().journalPage().toolbar(.hidden, for: .windowToolbar) }
+        } else {
+          NavigationSplitView {
+            JournalSidebar().navigationSplitViewColumnWidth(min: 192, ideal: 213, max: 258)
+          } detail: {
+            NavigationStack { screen(book.page).id(book.page) }
+          }
+        }
+      }.frame(minWidth: 740, minHeight: 500)
     #else
       TabView(
         selection: Binding(
@@ -159,8 +164,17 @@ struct Root: View {
       case .settings: Preferences()
       case .trash: Trash()
       }
-    }.journalPage().navigationTitle(page.rawValue).toolbar {
+    }.journalPage().navigationTitle(page == .home ? "Yörünge" : page.rawValue).toolbar {
       ToolbarItemGroup {
+        #if os(macOS)
+          if page != .home {
+            Button {
+              book.page = .home
+            } label: {
+              Label("Ana Sayfa", systemImage: "house")
+            }
+          }
+        #endif
         Button {
           book.new(.task)
         } label: {

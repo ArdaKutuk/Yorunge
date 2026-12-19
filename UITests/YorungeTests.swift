@@ -15,7 +15,8 @@ final class YorungeTests: XCTestCase {
     app.buttons["save"].firstMatch.tap()
     XCTAssertTrue(title.waitForNonExistence(timeout: 5))
     #if os(macOS)
-      app.buttons["Gelen Kutusu"].firstMatch.click()
+      app.descendants(matching: .any)["sections"].firstMatch.click()
+      app.menuItems["Gelen Kutusu"].firstMatch.click()
     #else
       app.tabBars.buttons["Diğer"].tap()
       app.staticTexts["Gelen Kutusu"].firstMatch.tap()

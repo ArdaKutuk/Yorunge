@@ -143,15 +143,15 @@ extension Color {
   }
 }
 extension AppColors {
-  static let canvas = Color.paperTone(0xF4F4FB, 0x0B0B14)
-  static let sheet = Color.paperTone(0xFFFFFF, 0x151522)
-  static let margin = Color.paperTone(0xECECF7, 0x10101C)
-  static let rule = Color.paperTone(0xE1DFEF, 0x29293D)
-  static let ink = Color.paperTone(0x211E38, 0xF5F4FF)
-  static let muted = Color.paperTone(0x686580, 0xB1AFC9)
-  static let accent = Color.paperTone(0x6841C5, 0xBBA4FF)
-  static let binding = Color.paperTone(0x6945D4, 0x7750DA)
-  static let note = Color.paperTone(0xFFEFE4, 0x302335)
+  static let canvas = Color.paperTone(0xEDF4EF, 0x071510)
+  static let sheet = Color.paperTone(0xFFFFFF, 0x142A23)
+  static let margin = Color.paperTone(0xE5F0E9, 0x0A1D17)
+  static let rule = Color.paperTone(0xCEDFD3, 0x2E493E)
+  static let ink = Color.paperTone(0x102D24, 0xF4FFF6)
+  static let muted = Color.paperTone(0x46675C, 0xA8C5B8)
+  static let accent = Color.paperTone(0x116346, 0xA4F7C8)
+  static let binding = Color.paperTone(0x146449, 0x216C4C)
+  static let note = Color.paperTone(0xE1F3DD, 0x1C392C)
   static let orange = Color.paperTone(0xB84023, 0xFF9D84)
   static func paper(for e: Entry) -> Color {
     switch e.category {

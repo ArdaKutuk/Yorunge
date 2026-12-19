@@ -82,7 +82,7 @@ struct OrbitMark: View {
     ZStack {
       Circle().fill(
         LinearGradient(
-          colors: [.pink, .purple, .indigo],
+          colors: [.white, AppColors.accent, AppColors.binding],
           startPoint: .topLeading, endPoint: .bottomTrailing)
       ).frame(width: 25, height: 25)
       Ellipse().stroke(AppColors.accent, lineWidth: 1.6).frame(width: 39, height: 11)

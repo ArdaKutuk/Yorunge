@@ -1,8 +1,16 @@
 # Yörünge
 
-Yörünge, günlük planını, notlarını ve odak oturumlarını tek bir yerde tutan Türkçe bir SwiftUI uygulaması. macOS ve iPhone için ortak bir veri modeli kullanır. Hesap açmadan, çevrimdışı başlayabilirsin.
+Yörünge, günlük planını ve alışkanlıklarını yıllık hedeflerine bağlayan Türkçe bir SwiftUI uygulaması. macOS ve iPhone için ortak bir veri modeli kullanır. Hesap açmadan, çevrimdışı başlayabilirsin.
 
 ![Örnek kayıtlarla ana ekran](Docs/Overview.png)
+
+## Gün, hafta ve yıl
+
+**Gün** ekranında Aklımdakiler alanına her görev için bir satır yaz. Saatle başlayan satırlar takvimde o saate, diğerleri tüm güne eklenir. **Planla** ile listeyi kontrol edip kaydet. İlk üç önerisi önceliğe göre sıralanır. Eşit öncelikli işlerde düşük enerji kısa işlere, yüksek enerji uzun işlere ağırlık verir. Takvim saatleri değişmez.
+
+Sağ üstteki ayar düğmesinden alışkanlıkları ve su, okuma, uyku ve odak hedeflerini düzenle. [Hafta](Docs/Week.png) ekranında geçmiş günlerin işaretlerini değiştirebilir, ruh hâli ve enerji kayıtlarını karşılaştırabilirsin.
+
+[Yıl](Docs/Year.png) ekranında bir alan seç. Örneğin, yürüyüş alışkanlığını yıllık 100 gün hedefine bağla. Yürüdüğün günleri işaretledikçe [hedef haritasındaki](Docs/Map.png) halka dolar. İlerleme yüzdesini elle de girebilirsin.
 
 ## İlk kullanım
 

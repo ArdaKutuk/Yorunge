@@ -32,6 +32,27 @@ import SwiftUI
   @Published var edit: Entry?
   @Published var message = ""
   @Published var loading = true
+  @Published private(set) var journal = [String: Entry]()
+  private var pendingJournalEdits = [(Entry, (inout Entry) -> Void)]()
+  var profile: Entry { journal["profile"] ?? Board.profile }
+  func daily(_ d: Date) -> Entry { journal[Board.key(d)] ?? Board.day(d) }
+  func annual(_ d: Date) -> Entry { journal["year." + d.label("yyyy")] ?? Board.annual(d) }
+
+  // Serialize rapid taps against the newest revision, including across days.
+  func updateJournal(_ entry: Entry, _ change: @escaping (inout Entry) -> Void) {
+    pendingJournalEdits.append((entry, change))
+    if pendingJournalEdits.count == 1 { writeNextEdit() }
+  }
+  private func writeNextEdit() {
+    guard let (entry, change) = pendingJournalEdits.first else { return }
+    var current = journal[entry["board"]] ?? entry
+    change(&current)
+    let next = { [self] in
+      pendingJournalEdits.removeFirst()
+      writeNextEdit()
+    }
+    save([current], onFailure: next, after: next)
+  }
   @Published var items = [Entry]()
   @Published var trash = [Entry]()
   @Published var snapshot = Snapshot()
@@ -153,7 +174,10 @@ import SwiftUI
     let all = current.rows.values.sorted {
       ($0.date ?? $0.start ?? $0.created) < ($1.date ?? $1.start ?? $1.created)
     }
-    items = all.filter { $0.deleted == nil }
+    journal = Dictionary(
+      all.filter { $0.deleted == nil && $0.isBoardRecord }.map { ($0["board"], $0) },
+      uniquingKeysWith: { a, b in a.updated > b.updated ? a : b })
+    items = all.filter { $0.deleted == nil && !$0.isBoardRecord }
     schedule = items.filter { $0.kind.scheduled }
     trash = all.filter { $0.deleted != nil }
     snapshot = current

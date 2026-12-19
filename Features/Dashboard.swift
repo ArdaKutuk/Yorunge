@@ -1,5 +1,20 @@
 import SwiftUI
 
+enum BoardTab: String, CaseIterable {
+  case day = "Gün"
+  case week = "Hafta"
+  case year = "Yıl"
+  case map = "Harita"
+  var icon: String {
+    switch self {
+    case .day: return "sun.max"
+    case .week: return "calendar"
+    case .year: return "chart.bar"
+    case .map: return "point.3.connected.trianglepath.dotted"
+    }
+  }
+}
+
 struct Dashboard: View {
   @EnvironmentObject var book: BookModel
   @Environment(\.dynamicTypeSize) var typeSize
@@ -9,55 +24,408 @@ struct Dashboard: View {
   @State private var dismissUntil = Date.distantPast
   @State private var note = ""
   @State private var pending: Task<Void, Never>?
+  @State var tab: BoardTab = .day
+  @State private var editing: Entry?
+  @State private var capturing = false
+  @State private var draft = ""
+  @State private var expanded = false
   let c = Calendar.book
   var noteID: UUID { .stable("quick") }
   var body: some View {
-    let d = c.day(book.date)
-    let rows = book.day(d)
-    let gettingStarted = book.items.allSatisfy { $0.id == noteID }
-    let stats = Metrics(book.items, d, c.day(d, 1))
-    GeometryReader { g in
-      let wide = g.size.width >= 730 && !typeSize.isAccessibilitySize
-      let pad: CGFloat = wide ? 26 : 16
-      ScrollView {
-        VStack(alignment: .leading, spacing: 16) {
-          header(d, rows, g.size.width - 2 * pad < 590)
-          week(d, g.size.width < 510)
-          let columns =
-            wide
-            ? AnyLayout(HStackLayout(alignment: .top, spacing: 20))
-            : AnyLayout(VStackLayout(alignment: .leading, spacing: 16))
-          columns {
-            VStack(spacing: 16) {
-              if gettingStarted {
-                firstSteps
-              } else {
-                flow(d, rows)
-                if dismissUntil < Date() { review(d, stats) }
+    let day = c.day(book.date)
+    GeometryReader { geo in
+      let width = min(1440, geo.size.width) - 36
+      let wide = width >= 920 && !typeSize.isAccessibilitySize
+      VStack(spacing: 0) {
+        masthead(day, width < 690).frame(width: max(0, width)).padding(.vertical, 12)
+        ScrollView {
+          VStack(spacing: 12) {
+            switch tab {
+            case .day: today(day, book.day(day), wide, width)
+            case .week:
+              WeekBoard(day: day, compact: width < 740) {
+                book.date = $0
+                tab = .day
               }
-            }.frame(maxWidth: .infinity)
-            VStack(spacing: 16) {
-              if !gettingStarted
-                && (book.isVisible(.education) || book.isVisible(.language) || stats.planned > 0
-                  || stats.actual > 0)
-              {
-                study(rows, stats)
-              }
-              quickNote
-              upcoming(d)
-              if book.isVisible(.finance) && book.items.contains(where: { $0.kind == .account }) {
-                VStack(alignment: .leading, spacing: 10) { FinanceSummary() }.paper()
-              }
-            }.frame(width: wide ? min(336, g.size.width * 0.34) : nil)
-          }
-        }.padding(pad).frame(maxWidth: 1290).frame(maxWidth: .infinity)
-      }.background(AppColors.canvas)
+            case .year, .map:
+              YearBoard(day: day, map: tab == .map, compact: width < 670)
+            }
+          }.frame(width: max(0, width)).padding(.bottom, 16).frame(maxWidth: .infinity)
+        }.id(tab)
+      }.background(BoardBackdrop())
     }.foregroundStyle(AppColors.ink)
       .onAppear { note = book.snapshot.rows[noteID]?.notes ?? "" }
       .onDisappear {
         pending?.cancel()
         persist()
       }
+      .onChange(of: book.date) { _, _ in expanded = false }
+      .sheet(item: $editing) { entry in BoardEditor(entry: entry) }
+      .sheet(isPresented: $capturing) { CaptureSheet(day: day, draft: $draft) }
+  }
+  func masthead(_ day: Date, _ compact: Bool) -> some View {
+    let layout =
+      compact ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 10))
+    return layout {
+      HStack(spacing: 9) {
+        Menu {
+          ForEach(book.navigationGroups, id: \.0) { group in
+            Section(group.0) {
+              ForEach(group.1) { p in Button(p.rawValue, systemImage: p.icon) { book.page = p } }
+            }
+          }
+        } label: {
+          HStack(spacing: 7) {
+            OrbitMark()
+            Text("YÖRÜNGE").font(.system(size: 14, weight: .heavy)).tracking(1.8)
+            Image(systemName: "chevron.down").font(.caption)
+          }
+        }.menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+          .accessibilityLabel("Yörünge bölümleri").accessibilityIdentifier("sections")
+        Spacer(minLength: 0)
+        if compact { controls(day) }
+      }.frame(maxWidth: .infinity)
+      HStack(spacing: 2) {
+        ForEach(BoardTab.allCases, id: \.self) { item in
+          Button {
+            tab = item
+          } label: {
+            HStack(spacing: 5) {
+              Image(systemName: item.icon)
+              Text(item.rawValue)
+            }.font(.system(size: 12, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+              .padding(.horizontal, compact ? 6 : 15).frame(
+                maxWidth: compact ? .infinity : nil, minHeight: 32
+              )
+              .foregroundStyle(tab == item ? AppColors.canvas : AppColors.muted)
+              .background(tab == item ? AppColors.ink : .clear, in: Capsule()).contentShape(
+                Capsule())
+          }.buttonStyle(.plain).accessibilityAddTraits(tab == item ? .isSelected : [])
+        }
+      }.fixedSize(horizontal: !compact, vertical: true).padding(4).background(
+        AppColors.sheet, in: Capsule()
+      ).overlay { Capsule().strokeBorder(AppColors.rule) }
+      if !compact {
+        HStack {
+          Spacer(minLength: 0)
+          controls(day)
+        }.frame(maxWidth: .infinity)
+      }
+    }.padding(.bottom, 2)
+  }
+  func controls(_ d: Date) -> some View {
+    HStack(spacing: 8) {
+      if !c.isDateInToday(d) {
+        Button("Bugün") {
+          book.date = .now
+          tab = .day
+        }.buttonStyle(BoardButton())
+      } else {
+        TimelineView(.periodic(from: .now, by: 60)) { t in
+          Text(t.date.clock).font(.system(size: 15, weight: .semibold).monospacedDigit())
+        }
+      }
+      #if os(macOS)
+        Button {
+          book.new(.task)
+        } label: {
+          Image(systemName: "plus").frame(width: 33, height: 33).background(
+            AppColors.chip, in: Circle())
+        }.buttonStyle(.plain).accessibilityLabel("Görev ekle").accessibilityIdentifier("newTask")
+      #endif
+      Button {
+        editing = book.profile
+      } label: {
+        Image(systemName: "slider.horizontal.3").frame(width: 33, height: 33)
+          .background(AppColors.chip, in: Circle())
+      }.buttonStyle(.plain).accessibilityLabel("Panoyu düzenle").help(
+        "Alışkanlıklar ve günlük hedefler")
+    }
+  }
+  @ViewBuilder func today(_ day: Date, _ rows: [Entry], _ wide: Bool, _ width: CGFloat) -> some View
+  {
+    let log = book.daily(day)
+    let year = book.annual(day)
+    let left = (width - 24) * 0.36
+    let stats = Metrics(book.items, day, c.day(day, 1))
+    let compact = width < 560 || typeSize.isAccessibilitySize
+    let split =
+      compact
+      ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+    if wide {
+      HStack(spacing: 12) {
+        dateTile(day, rows).frame(width: left)
+        capture(day)
+        priorities(rows, log).frame(width: (width - 24) * 0.27)
+      }.fixedSize(horizontal: false, vertical: true)
+      HStack(alignment: .top, spacing: 12) {
+        agenda(day, rows).frame(width: left)
+        DailyTrackers(day: day, log: log, compact: false).fixedSize(
+          horizontal: false, vertical: expanded)
+      }.fixedSize(horizontal: false, vertical: true)
+    } else {
+      dateTile(day, rows)
+      split {
+        capture(day)
+        priorities(rows, log)
+      }.fixedSize(horizontal: false, vertical: true)
+      agenda(day, rows)
+      DailyTrackers(day: day, log: log, compact: compact)
+    }
+    split {
+      StreakTile(day: day).frame(width: wide ? left : nil)
+      reflection(day, log)
+      vision(year, day)
+    }.fixedSize(horizontal: false, vertical: true)
+    split {
+      VStack(spacing: 12) {
+        if book.isVisible(.education) || book.isVisible(.language) || stats.planned > 0
+          || stats.actual > 0
+        {
+          study(rows, stats)
+        }
+        if dismissUntil < Date() { review(day, stats) }
+        upcoming(day)
+      }
+      VStack(spacing: 12) {
+        quickNote
+        if book.isVisible(.finance) && book.items.contains(where: { $0.kind == .account }) {
+          VStack(alignment: .leading, spacing: 10) { FinanceSummary() }.paper()
+        }
+      }
+    }
+  }
+  func dateTile(_ d: Date, _ rows: [Entry]) -> some View {
+    let tasks = rows.filter { $0.kind.scored && ($0.done || $0.open) }
+    let done = tasks.filter(\.done).count
+    let year = c.dateInterval(of: .year, for: d)!
+    let days = c.dateComponents([.day], from: year.start, to: year.end).day ?? 365
+    let passed = c.ordinality(of: .day, in: .year, for: d) ?? 1
+    return VStack(alignment: .leading, spacing: 8) {
+      HStack {
+        Button {
+          picking.toggle()
+        } label: {
+          HStack {
+            Text(d.label("EEEE").uppercased(with: c.locale)).tracking(1.8)
+            Image(systemName: "chevron.down")
+          }.font(.system(size: 11, weight: .bold))
+        }.buttonStyle(.plain).popover(isPresented: $picking) {
+          DatePicker("Tarih", selection: $book.date, displayedComponents: .date)
+            .datePickerStyle(.graphical).labelsHidden().padding().frame(minWidth: 300)
+            .onChange(of: book.date) { _, _ in picking = false }
+        }
+        Spacer()
+        ForEach([-1, 1], id: \.self) { step in
+          Button {
+            book.date = c.dateByAddingDays(step, to: book.date)
+          } label: {
+            Image(systemName: step == -1 ? "chevron.left" : "chevron.right").font(.caption.bold())
+              .frame(width: 27, height: 27).background(AppColors.deep.opacity(0.09), in: Circle())
+          }.buttonStyle(.plain).accessibilityLabel(step == -1 ? "Önceki gün" : "Sonraki gün")
+        }
+      }
+      HStack(spacing: 10) {
+        Text(d.label("d MMM").uppercased(with: c.locale)).font(.impact(63)).lineLimit(1)
+          .minimumScaleFactor(0.55)
+        Spacer(minLength: 0)
+        ZStack {
+          BoardRing(value: done, maximum: tasks.count, color: AppColors.deep)
+          VStack(spacing: 0) {
+            Text("\(done)/\(tasks.count)").font(.impact(20))
+            Text("GÖREV").font(.system(size: 8, weight: .bold))
+          }
+        }.frame(width: 60, height: 60)
+      }
+      HStack {
+        Text(c.isDateInToday(d) ? greeting(.now) : d.label("MMMM yyyy"))
+        Spacer()
+        Text("\(passed) / \(days)").monospacedDigit()
+      }.font(.system(size: 12, weight: .semibold)).lineLimit(1)
+      ThinBar(value: passed, maximum: days, color: AppColors.deep)
+    }.padding(.horizontal, 19).padding(.vertical, 15).frame(
+      maxWidth: .infinity, maxHeight: .infinity
+    )
+    .foregroundStyle(AppColors.deep)
+    .background(
+      LinearGradient(
+        colors: [
+          Color(red: 0.86, green: 1, blue: 0.68), Color(red: 0.52, green: 0.88, blue: 0.66),
+          Color(red: 0.37, green: 0.74, blue: 0.59),
+        ], startPoint: .topLeading, endPoint: .bottomTrailing)
+    )
+    .clipShape(RoundedRectangle(cornerRadius: 17))
+  }
+  func capture(_ day: Date) -> some View {
+    BoardTile("Aklımdakiler", "text.bubble", day.label("d MMM")) {
+      TextField("09:30 Sunumu hazırla\nKitap oku", text: $draft, axis: .vertical)
+        .textFieldStyle(.plain).lineLimit(2...4).padding(11)
+        .background(AppColors.chip.opacity(0.68), in: RoundedRectangle(cornerRadius: 10))
+      Spacer(minLength: 0)
+      HStack {
+        Text("Her satır bir görev").font(.caption).foregroundStyle(AppColors.muted)
+        Spacer(minLength: 0)
+        Button("Planla") { capturing = true }.buttonStyle(BoardButton(primary: true))
+      }
+    }
+  }
+  func priorities(_ rows: [Entry], _ log: Entry) -> some View {
+    let energy = log.count("energy")
+    let top = Board.priorities(rows, energy: energy)
+    return BoardTile(
+      "İlk üç", "scope", energy == 0 || energy == 3 ? "" : energy < 3 ? "Kısa işler" : "Uzun işler"
+    ) {
+      ForEach(0..<3, id: \.self) { i in
+        if top.indices.contains(i) {
+          task(top[i], false)
+        } else {
+          Button {
+            book.new(.task, book.date)
+            book.edit?.priority = 5
+          } label: {
+            HStack {
+              Image(systemName: "plus.circle").font(.title3)
+              Text("Öncelik ekle")
+            }
+            .foregroundStyle(AppColors.muted).frame(minHeight: 25)
+          }.buttonStyle(.plain)
+        }
+      }
+    }
+  }
+  func task(_ e: Entry, _ time: Bool) -> some View {
+    HStack(spacing: 9) {
+      if time {
+        Text(e.allDay ? "Gün" : e.date?.clock ?? "").font(
+          .system(size: 12, weight: .semibold).monospacedDigit()
+        )
+        .foregroundStyle(AppColors.muted).frame(minWidth: 43, alignment: .leading)
+        Capsule().fill(AppColors.color(e, book.items)).frame(width: 3, height: 24)
+      }
+      if !time { check(e) }
+      Button {
+        book.edit = e
+      } label: {
+        VStack(alignment: .leading, spacing: 3) {
+          Text(e.title).font(.system(size: 13, weight: .semibold)).lineLimit(time ? 2 : 1)
+            .strikethrough(e.done)
+          if time {
+            Text(
+              [
+                e.category.isEmpty ? e.kind.rawValue : e.category,
+                e.allDay ? "" : "\(e.duration) dk",
+                !e.open ? e.status.rawValue : "",
+              ].filter { !$0.isEmpty }.joined(separator: "  ·  ")
+            )
+            .font(.caption).foregroundStyle(AppColors.muted).lineLimit(1)
+          }
+        }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+      }.buttonStyle(.plain).opacity(e.done ? 0.58 : 1)
+      if time, let url = URL(string: e.link), ["https", "http"].contains(url.scheme) {
+        Link(destination: url) { Image(systemName: "arrow.up.right") }.accessibilityLabel(
+          "Kaynağı aç")
+      }
+      if time && e.kind.scored { check(e) }
+    }.frame(minHeight: time ? 39 : 25)
+  }
+  func check(_ e: Entry) -> some View {
+    Button {
+      book.mark(e, e.done ? .planned : .done)
+    } label: {
+      RoundMark(done: e.done)
+    }
+    .buttonStyle(.plain).accessibilityLabel(e.title + (e.done ? " yeniden aç" : " tamamla"))
+  }
+  func agenda(_ day: Date, _ rows: [Entry]) -> some View {
+    BoardTile("Günün akışı", "calendar.day.timeline.left", "\(rows.count) kayıt") {
+      if rows.count < 4 {
+        HStack(spacing: 3) {
+          ForEach(Board.week(day), id: \.self) { date in
+            Button {
+              book.date = date
+            } label: {
+              VStack(spacing: 5) {
+                Text(date.label("EEEEE")).font(.caption)
+                Text(date.label("d")).font(.headline)
+              }.padding(.vertical, 8).frame(maxWidth: .infinity)
+                .foregroundStyle(date == day ? AppColors.canvas : AppColors.ink)
+                .background(
+                  date == day ? AppColors.accent : AppColors.chip,
+                  in: RoundedRectangle(cornerRadius: 10))
+            }.buttonStyle(.plain).accessibilityLabel(date.label("d MMMM EEEE"))
+          }
+        }
+      }
+      if rows.isEmpty {
+        VStack(alignment: .leading, spacing: 12) {
+          Text("Bugünü nasıl geçirmek istersin?").font(.title3.bold())
+          Button("İlk görevi ekle") { book.new(.task, book.date) }.buttonStyle(
+            BoardButton(primary: true))
+          if book.items.allSatisfy({ $0.id == noteID }) {
+            NavigationLink("Bölümleri seç") { ModulePicker() }
+            NavigationLink("Planını içe aktar") { ImportPlan() }
+          }
+        }.padding(.vertical, 9)
+      }
+      ForEach(rows.prefix(expanded ? rows.count : 5)) { e in
+        task(e, true)
+        Divider()
+      }
+      if rows.count > 5 {
+        Button(expanded ? "Daha az göster" : "Diğer \(rows.count-5) kaydı göster") {
+          expanded.toggle()
+        }.buttonStyle(.plain).foregroundStyle(AppColors.accent)
+      }
+      Spacer(minLength: 0)
+      HStack {
+        Menu {
+          Button("Görev") { book.new(.task, book.date) }
+          Button("Etkinlik") { book.new(.event, book.date) }
+          Button("Not") { book.new(.note) }
+          if book.isVisible(.finance) {
+            Button("Gider") { book.new(.movement) }
+            Button("Gelir") { book.new(.movement, action: .income) }
+          }
+        } label: {
+          Label("Yeni ekle", systemImage: "plus")
+        }.menuStyle(.button).buttonStyle(BoardButton())
+        Spacer()
+        Button("Takvim ↗") { book.page = .calendar }.buttonStyle(BoardButton())
+      }
+    }
+  }
+  func reflection(_ day: Date, _ log: Entry) -> some View {
+    let previous = (1...7).compactMap { n -> Entry? in
+      let row = book.journal[Board.key(c.day(day, -n))]
+      return row?.notes.isEmpty == false ? row : nil
+    }
+    return BoardTile("Günde bir satır", "square.and.pencil") {
+      Button {
+        editing = log
+      } label: {
+        Text(log.notes.isEmpty ? "Bugünden ne hatırlamak istersin?" : log.notes)
+          .frame(maxWidth: .infinity, alignment: .leading).lineLimit(3).padding(10)
+          .background(AppColors.chip, in: RoundedRectangle(cornerRadius: 9))
+      }.buttonStyle(.plain)
+      ForEach(previous.prefix(2)) { line in
+        Text(
+          line["board"].suffix(5).split(separator: "-").reversed().joined(separator: ".") + "    "
+            + line.notes
+        ).lineLimit(1).font(.caption).foregroundStyle(AppColors.muted)
+      }
+    }
+  }
+  func vision(_ year: Entry, _ day: Date) -> some View {
+    BoardTile("Yılın odağı", "sparkles", day.label("yyyy"), highlight: true) {
+      Button {
+        editing = year
+      } label: {
+        Text(year.notes.isEmpty ? "Bir niyet belirle" : year.notes)
+          .font(.impact(30)).lineLimit(2).minimumScaleFactor(0.7)
+      }.buttonStyle(.plain)
+      Spacer(minLength: 0)
+      Button("Hedef haritası ↗") { tab = .map }.buttonStyle(BoardButton())
+    }
   }
   func greeting(_ now: Date) -> String {
     let words: String
@@ -69,203 +437,6 @@ struct Dashboard: View {
     }
     let person = name.trimmingCharacters(in: .whitespacesAndNewlines)
     return words + (person.isEmpty ? "." : ", \(person).")
-  }
-  func header(_ d: Date, _ rows: [Entry], _ compact: Bool) -> some View {
-    let tasks = rows.filter { $0.kind.scored }
-    let done = tasks.filter(\.done).count
-    let today = c.isDateInToday(d)
-    return VStack(alignment: .leading, spacing: compact ? 12 : 15) {
-      Button {
-        picking.toggle()
-      } label: {
-        HStack(spacing: 7) {
-          Image(systemName: "calendar")
-          Text(d.label("d MMMM yyyy · EEEE").uppercased(with: Locale(identifier: "tr_TR")))
-            .tracking(compact ? 0.4 : 1.5)
-          Image(systemName: "chevron.down")
-        }.font(.system(size: compact ? 10 : 11, weight: .semibold))
-          .foregroundStyle(Color(red: 0.82, green: 0.76, blue: 1)).padding(.vertical, 5)
-      }.buttonStyle(.plain).popover(isPresented: $picking) {
-        DatePicker("Tarih", selection: $book.date, displayedComponents: .date)
-          .datePickerStyle(.graphical).labelsHidden().padding().frame(minWidth: 300)
-          .onChange(of: book.date) { _, _ in picking = false }.presentationCompactAdaptation(
-            .popover)
-      }
-      VStack(alignment: .leading, spacing: 8) {
-        TimelineView(.periodic(from: .now, by: 60)) { time in
-          Text(today ? greeting(time.date) : d.label("d MMMM"))
-            .font(AppTypography.heading(compact ? 28 : 42)).tracking(compact ? -0.9 : -1.6)
-            .lineLimit(1).minimumScaleFactor(0.65)
-        }
-        HStack(spacing: 9) {
-          if !tasks.isEmpty {
-            Capsule().fill(.white.opacity(0.25))
-              .overlay(alignment: .leading) {
-                GeometryReader { bar in
-                  Capsule().fill(
-                    LinearGradient(
-                      colors: [.purple, .pink], startPoint: .leading, endPoint: .trailing)
-                  )
-                  .frame(width: bar.size.width * CGFloat(done) / CGFloat(tasks.count))
-                }
-              }.frame(width: compact ? 47 : 78, height: 5).accessibilityHidden(true)
-            Text("\(done) / \(tasks.count) tamamlandı")
-          } else {
-            Text(rows.isEmpty ? "Günün planı henüz boş." : "\(rows.count) kayıt")
-          }
-        }.font(.callout.weight(.medium)).foregroundStyle(.white.opacity(0.85))
-      }
-      HStack(spacing: 10) {
-        Menu {
-          Button("Görev") { book.new(.task, book.date) }
-          Button("Etkinlik") { book.new(.event, book.date) }
-          Button("Not") { book.new(.note) }
-          if book.isVisible(.finance) {
-            Button("Gider") { book.new(.movement) }
-            Button("Gelir") { book.new(.movement, action: .income) }
-          }
-        } label: {
-          HStack(spacing: 6) {
-            Image(systemName: "plus")
-            Text("Yeni ekle")
-          }.foregroundStyle(Color(red: 0.12, green: 0.07, blue: 0.24))
-            .padding(.horizontal, 16).frame(height: 36).background(.white, in: Capsule())
-        }.menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
-          .accessibilityLabel("Hızlı ekle")
-        Button {
-          if today { book.page = .focus } else { book.date = Date() }
-        } label: {
-          HStack(spacing: 6) {
-            Image(systemName: today ? "timer" : "arrow.uturn.backward")
-            Text(today ? (book.session == nil ? "Odaklan" : "Odağa dön") : "Bugün")
-          }.padding(.horizontal, 16).frame(height: 36)
-            .background(.white.opacity(0.12), in: Capsule())
-            .overlay { Capsule().strokeBorder(.white.opacity(0.25)) }
-        }.buttonStyle(.plain)
-      }.font(.callout.weight(.semibold)).padding(.top, 5)
-    }.foregroundStyle(.white)
-      .padding(.leading, compact ? 18 : 30).padding(.trailing, compact ? 12 : 25)
-      .padding(.vertical, compact ? 17 : 23)
-      .frame(maxWidth: .infinity, minHeight: compact ? 190 : 218, alignment: .leading)
-      .background { OrbitSky() }
-      .clipShape(RoundedRectangle(cornerRadius: 25, style: .continuous))
-      .overlay {
-        RoundedRectangle(cornerRadius: 25, style: .continuous).strokeBorder(.white.opacity(0.14))
-      }
-  }
-  func week(_ d: Date, _ compact: Bool) -> some View {
-    let first = c.dateInterval(of: .weekOfYear, for: d)!.start
-    return HStack(spacing: compact ? 1 : 7) {
-      arrow(-7)
-      ForEach(0..<7, id: \.self) { i in
-        let date = c.day(first, i)
-        let list = book.day(date).filter { $0.kind.scored }
-        let done = list.filter(\.done).count
-        let selected = date == d
-        Button {
-          book.date = date
-        } label: {
-          let cell =
-            compact ? AnyLayout(VStackLayout(spacing: 3)) : AnyLayout(HStackLayout(spacing: 7))
-          VStack(spacing: 4) {
-            cell {
-              Text(date.label("EEE")).font(.caption.weight(.medium))
-              Text(date.label("d")).font(
-                .system(size: compact ? 16 : 18, weight: .bold, design: .rounded))
-            }
-            HStack(spacing: 3) {
-              if list.isEmpty { Color.clear.frame(width: 4, height: 5) }
-              ForEach(list.prefix(6)) { x in
-                Circle().fill(
-                  x.done ? Color.green : selected ? Color.white : AppColors.color(x, book.items)
-                ).frame(width: 4.5, height: 4.5)
-              }
-            }
-          }.foregroundStyle(selected ? Color.white : AppColors.ink).frame(maxWidth: .infinity)
-            .padding(.vertical, 8)
-            .background(
-              selected ? AppColors.binding : c.isDateInToday(date) ? AppColors.margin : .clear,
-              in: RoundedRectangle(cornerRadius: 12)
-            )
-            .contentShape(Rectangle())
-        }.buttonStyle(.plain).accessibilityLabel(
-          date.label("d MMMM EEEE") + ", \(list.count) görev, \(done) tamamlandı"
-        )
-        .accessibilityAddTraits(selected ? .isSelected : []).help(
-          "\(done) / \(list.count) tamamlandı")
-      }
-      arrow(7)
-    }.paper(padding: 5)
-  }
-  func arrow(_ count: Int) -> some View {
-    Button {
-      book.date = c.dateByAddingDays(count, to: book.date)
-    } label: {
-      Image(systemName: count < 0 ? "chevron.left" : "chevron.right").font(.callout.weight(.medium))
-        .frame(width: 21, height: 35).contentShape(Rectangle())
-    }.buttonStyle(.plain).accessibilityLabel(count < 0 ? "Önceki hafta" : "Sonraki hafta")
-  }
-  var firstSteps: some View {
-    VStack(alignment: .leading, spacing: 15) {
-      Text("Nereden başlayalım?").font(AppTypography.heading(22))
-      Button {
-        book.new(.task, book.date)
-      } label: {
-        StartRow(
-          icon: "checkmark.circle", title: "İlk görevini ekle",
-          detail: "Seçili gün için bir plan yap.", color: AppColors.accent)
-      }.buttonStyle(.plain)
-      NavigationLink {
-        ModulePicker()
-      } label: {
-        StartRow(
-          icon: "square.grid.2x2", title: "Bölümleri seç",
-          detail: "Kurslar, spor, finans ve diğerleri.", color: AppColors.orange)
-      }.buttonStyle(.plain)
-      NavigationLink {
-        ImportPlan()
-      } label: {
-        StartRow(
-          icon: "square.and.arrow.down", title: "Planını içe aktar",
-          detail: "Bir JSON dosyasındaki kayıtları incele.", color: .blue)
-      }.buttonStyle(.plain)
-    }.paper()
-  }
-  func flow(_ day: Date, _ rows: [Entry]) -> some View {
-    let tasks = rows.filter { $0.kind.scored }
-    return VStack(alignment: .leading, spacing: 11) {
-      HStack {
-        Text("Günün akışı").font(AppTypography.heading(22))
-        Spacer()
-        if !tasks.isEmpty {
-          Text("\(tasks.filter(\.open).count) açık").font(.callout.weight(.medium))
-            .foregroundStyle(AppColors.accent).padding(.horizontal, 10).padding(.vertical, 5)
-            .background(AppColors.accent.opacity(0.12), in: Capsule())
-        }
-      }
-      TimelineView(.periodic(from: .now, by: 60)) { time in
-        let next = rows.first { ($0.date ?? .distantPast) > time.date }?.id
-        VStack(alignment: .leading, spacing: 5) {
-          ForEach(rows) { e in
-            if c.isDateInToday(day), next == e.id { indicator(time.date) }
-            ItemRow(e: e, now: time.date, showDate: false)
-          }
-          if c.isDateInToday(day), next == nil { indicator(time.date) }
-        }
-      }
-      if rows.isEmpty {
-        Text("Bu gün için bir plan yok.").foregroundStyle(AppColors.muted)
-        Button("Etkinlik ekle") { book.new(.event, book.date) }
-      }
-    }.paper()
-  }
-  func indicator(_ date: Date) -> some View {
-    HStack(spacing: 6) {
-      Text(date.clock).font(.caption.monospacedDigit().weight(.semibold)).frame(
-        minWidth: 44, alignment: .trailing)
-      Circle().frame(width: 6, height: 6)
-      Rectangle().frame(height: 1)
-    }.foregroundStyle(AppColors.orange)
   }
   func study(_ rows: [Entry], _ stats: Metrics) -> some View {
     VStack(alignment: .leading, spacing: 14) {
@@ -282,7 +453,8 @@ struct Dashboard: View {
             AppColors.accent.opacity(0.55), style: StrokeStyle(lineWidth: 3, dash: [1, 5])
           ).padding(-6)
           Circle().trim(from: 0, to: fraction).stroke(
-            AngularGradient(colors: [.indigo, .purple, .pink], center: .center),
+            AngularGradient(
+              colors: [AppColors.accent, AppColors.lime, AppColors.binding], center: .center),
             style: StrokeStyle(lineWidth: 7, lineCap: .round)
           ).rotationEffect(.degrees(-90))
           VStack(spacing: 0) {
