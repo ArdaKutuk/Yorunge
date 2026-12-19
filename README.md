@@ -13,7 +13,9 @@ Yörünge, günlük planını ve alışkanlıklarını yıllık hedeflerine bağ
 
 Her iki sürümde de yeni gezegen simgesi ve açılış animasyonu var. Mac ana ekranında kapatma, küçültme ve tam ekran düğmeleri tekrar görünüyor.
 
-**Windows önizlemesi** günlük görevleri, öncelikleri, alışkanlıkları, haftalık özeti, yıllık hedefleri, su, uyku, okuma, enerji ve ruh hâli takibini, notları ve 25 dakikalık odak sayacını içerir. Kayıtlar bu bilgisayarda `%LOCALAPPDATA%\Yorunge\Plan.xml` dosyasında şifresiz saklanır. Mac ile veri eşitleme, Apple servisleri, finans, seyahat ve şifreli yedekler bu sürümde yoktur.
+**Windows 1.2** günlük planı, haftalık takibi ve yıllık hedefleri Finans ve Seyahat ekranlarıyla birleştirir. Tutarları TL olarak takip edebilirsin. Seyahat bütçesi için ayrı para birimi seçebilirsin. Mac ile veri eşitleme ve Apple servisleri Windows’ta bulunmaz.
+
+Windows kayıtları bilgisayarında `%LOCALAPPDATA%\Yorunge\Plan.xml` dosyasında şifresiz saklanır. İlk güncellemeden önce uygulamayı kapatıp bu dosyayı yedekle. Tam kart numarası, güvenlik kodu veya banka parolası kaydetme. Kartlar için yalnızca son dört haneyi kullan. İşlemler ve biletler elle takip edilir.
 
 Mac paketi yerel imzalıdır ve Apple noter onayı yoktur. Windows paketi yayıncı sertifikasıyla imzalanmamıştır. İlk açılışta sistem uyarısı görebilirsin. Dosyaların SHA-256 değerleri [sürüm sayfasındaki SHA256SUMS.txt dosyasında](https://github.com/ArdaKutuk/Yorunge/releases/latest).
 
@@ -84,4 +86,4 @@ Standart Mac derlemesi verileri kullanıcının Application Support dizinindeki 
 
 ## Dağıtım paketleri
 
-Mac’te temiz bir çalışma dizininde `bash Scripts/dmg.sh`, Windows’ta .NET Framework 4.8 ile PowerShell üzerinden `.\Windows\build.ps1` çalıştır. Paketler `Build` klasörüne yazılır. Windows betiği geçici verilerle üç ekranı ve kayıtların yeniden açılmasını sınar.
+Mac’te temiz bir çalışma dizininde `bash Scripts/dmg.sh`, Windows’ta .NET Framework 4.8 ile PowerShell üzerinden `.\Windows\build.ps1` çalıştır. Paketler `Build` klasörüne yazılır. Windows betiği geçici verilerle beş ekranı ve rota keşfini, ödemeleri ve kayıtların yeniden açılmasını sınar.

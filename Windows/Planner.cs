@@ -9,7 +9,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
 
-[assembly: System.Reflection.AssemblyVersion("1.1.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.2.0.0")]
 [assembly: System.Reflection.AssemblyProduct("Yörünge")]
 
 public class Entry {
@@ -26,13 +26,17 @@ public class Journal {
     public int Water, Pages, Minutes, Energy, Mood, Sleep;
 }
 public class Plan {
+    public List<Account> Accounts = new List<Account>();
+    public List<Movement> Ledger = new List<Movement>();
+    public List<Journey> Trips = new List<Journey>();
+    public List<string> Stars = new List<string>();
     public bool Intro = true;
     public List<Entry> Tasks = new List<Entry>();
     public List<Habit> Habits = new List<Habit>();
     public List<Journal> Records = new List<Journal>();
 }
 
-public class Planner : Window {
+public partial class Planner : Window {
     static readonly XmlSerializer Xml = new XmlSerializer(typeof(Plan));
     static readonly CultureInfo Tr = CultureInfo.GetCultureInfo("tr-TR");
     readonly string file;
@@ -80,13 +84,13 @@ public class Planner : Window {
     StackPanel Card(Panel parent, string title, string key=null) {
         var p = new StackPanel();
         key=key??title;
-        var card=new Border { Child=p, Background=ColorOf("162D2A"), CornerRadius=new CornerRadius(18),
+        var card=new Border { Child=p, Background=tab==4?ColorOf("322740"):ColorOf("162D2A"), CornerRadius=new CornerRadius(18),
             Padding=new Thickness(15), Margin=new Thickness(0,8,0,8), BorderThickness=new Thickness(2) };
         parent.Children.Add(card);
         card.PreviewMouseLeftButtonDown+=delegate { SelectCard(key,card); };
         card.GotKeyboardFocus+=delegate { SelectCard(key,card); };
         if(activeCard==key) SelectCard(key,card);
-        Label(p,title,19,Mint).FontWeight=FontWeights.SemiBold;
+        Label(p,title,19,tab==4?ColorOf("D4B6FF"):Mint).FontWeight=FontWeights.SemiBold;
         return p;
     }
     static string Key(DateTime d) { return d.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture); }
@@ -111,14 +115,17 @@ public class Planner : Window {
         page.Children.Clear();
         var nav=Row(page);
         Label(nav,"◉  Yörünge     ",24,Mint).FontWeight=FontWeights.Bold;
-        foreach(var name in new[]{"Gün","Hafta","Yıl"}) {
+        foreach(var name in new[]{"Gün","Hafta","Yıl","Finans","Seyahat"}) {
             int index=nav.Children.Count-1;
-            ButtonFor(nav,tab==index?"✓ "+name:name,delegate { activeCard=null; tab=index; Draw(); },tab==index);
+            ButtonFor(nav,tab==index?"✓ "+name:name,delegate { activeCard=null; tab=index; exploring=false; Draw(); ((ScrollViewer)Content).ScrollToTop(); },tab==index);
         }
         var intro=new CheckBox { Content="Açılış animasyonu", Foreground=White, IsChecked=plan.Intro,
             Margin=new Thickness(18,13,0,0) };
         intro.Click+=delegate { plan.Intro=intro.IsChecked==true; Save(); };
         nav.Children.Add(intro);
+        Background=tab==4 ? ColorOf("191328") : Ink;
+        if(tab==3) { Finance(); return; }
+        if(tab==4) { Travel(); return; }
         var bar=Row(page);
         Label(bar,date.ToString("d MMMM yyyy • dddd",Tr),26,White);
         foreach(int step in new[]{-1,1}) {
@@ -300,9 +307,11 @@ public class Planner : Window {
                     w.SelectCard("tasks",first);
                     w.Draw();
                     if(w.activeBorder==null || w.activeBorder==first || w.activeBorder.BorderBrush!=Mint) return 3;
-                    for(int i=0;i<3;i++) { w.tab=i; w.Draw(); w.UpdateLayout(); }
+                    w.TestModules();
+                    for(int i=0;i<5;i++) { w.tab=i; w.Draw(); w.UpdateLayout(); }
                     w.Save();
                     var other=new Planner(file);
+                    if(other.plan.Trips.Single().Stops.Count!=3 || other.Balance(other.plan.Accounts.First())!=875.50m || !other.plan.Trips.Single().Stops[0].Booked) return 4;
                     if(!other.plan.Tasks.Single().Done || other.Record().Notes!="İyi" || other.plan.Habits.Single().Days.Single()!=Key(w.date)) return 2;
                     w.Close();
                     Directory.Delete(dir,true);

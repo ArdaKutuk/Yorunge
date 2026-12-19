@@ -1,0 +1,52 @@
+Doha|Katar|QAR|doha|Corniche|İslam Sanatları Müzesi|Souq Waqif|West Bay|The Pearl
+İstanbul|Türkiye|TRY|istanbul|Ortaköy|Galata Kulesi|Balat|Topkapı Sarayı|Kadıköy
+Paris|Fransa|EUR|paris|Eyfel Kulesi|Louvre|Montmartre|Seine kıyısı
+Roma|İtalya|EUR|rome,roma|Kolezyum|Trevi Çeşmesi|Pantheon|Trastevere
+Kapadokya|Türkiye|TRY|kapadokya,cappadocia,goreme,urgup|Göreme Açık Hava Müzesi|Uçhisar Kalesi|Paşabağları|Güvercinlik Vadisi
+Tokyo|Japonya|JPY|tokyo|Tokyo Kulesi|Shibuya|Sensō-ji|Ueno Parkı
+Hong Kong|Çin|HKD|hongkong|Victoria Peak|Star Ferry|Man Mo Tapınağı
+Bangkok|Tayland|THB||Wat Arun|Büyük Saray|Wat Pho
+Londra|Birleşik Krallık|GBP|london|Tower Bridge|British Museum|Hyde Park
+Makao|Çin|MOP|macau,macao|Senado Meydanı|Aziz Paul Harabeleri|A-Ma Tapınağı
+Singapur|Singapur|SGD|singapore|Gardens by the Bay|Merlion Park|Chinatown
+Dubai|Birleşik Arap Emirlikleri|AED||Burç Halife|Al Fahidi|Dubai Marina
+New York|ABD|USD|nyc,new york city|Central Park|Brooklyn Köprüsü|Metropolitan Sanat Müzesi
+Kuala Lumpur|Malezya|MYR||Petronas Kuleleri|Merdeka Meydanı|KLCC Parkı
+Delhi|Hindistan|INR|new delhi,yeni delhi|Kızıl Kale|Kutub Minar|Hümayun Türbesi
+Antalya|Türkiye|TRY||Kaleiçi|Hadrian Kapısı|Düden Şelalesi
+Shenzhen|Çin|CNY||Lianhuashan Parkı|Dafen|Ping An Finans Merkezi
+Mumbai|Hindistan|INR|bombay|Hindistan Geçidi|Marine Drive|Elephanta Mağaraları
+Phuket|Tayland|THB||Eski Şehir|Wat Chalong|Kata Plajı
+Pattaya|Tayland|THB||Hakikat Tapınağı|Jomtien Plajı|Koh Larn
+Taipei|Tayvan|TWD|taypey|Taipei 101|Longshan Tapınağı|Shilin Gece Pazarı
+Mekke|Suudi Arabistan|SAR|mecca,makkah|Mescid-i Haram|Hira Mağarası|Arafat Dağı
+Guangzhou|Çin|CNY|kanton|Kanton Kulesi|Shamian Adası|Yuexiu Parkı
+Prag|Çekya|CZK|prague,praha|Karl Köprüsü|Prag Kalesi|Astronomik Saat
+Medine|Suudi Arabistan|SAR|medina,madinah|Mescid-i Nebevî|Kuba Mescidi|Uhud Dağı
+Seul|Güney Kore|KRW|seoul|Gyeongbokgung Sarayı|Bukchon Hanok Köyü|N Seul Kulesi
+Amsterdam|Hollanda|EUR||Rijksmuseum|Jordaan|Vondelpark
+Agra|Hindistan|INR||Tac Mahal|Agra Kalesi|Mehtab Bagh
+Miami|ABD|USD||Wynwood Walls|Little Havana|Vizcaya Müzesi
+Osaka|Japonya|JPY||Osaka Kalesi|Dotonbori|Kuromon Pazarı
+Los Angeles|ABD|USD|la|Griffith Gözlemevi|Getty Center|Venice Beach
+Şanghay|Çin|CNY|shanghai|The Bund|Yu Bahçesi|Şanghay Kulesi
+Ho Chi Minh|Vietnam|VND|saygon,saigon,ho chi minh city|Ben Thanh Pazarı|Bağımsızlık Sarayı|Merkez Postanesi
+Denpasar|Endonezya|IDR|bali|Bali Müzesi|Sanur Plajı|Bajra Sandhi Anıtı
+Barselona|İspanya|EUR|barcelona|Sagrada Família|Park Güell|Gotik Mahalle
+Las Vegas|ABD|USD||The Strip|Fremont Street|Bellagio Fıskiyeleri
+Milano|İtalya|EUR|milan|Duomo|Galleria Vittorio Emanuele II|Sforza Kalesi
+Chennai|Hindistan|INR|madras|Marina Plajı|Kapaleeshwarar Tapınağı|Fort St. George
+Viyana|Avusturya|EUR|vienna,wien|Schönbrunn Sarayı|Belvedere Sarayı|Aziz Stefan Katedrali
+Johor Bahru|Malezya|MYR||Sultan Abu Bakar Camii|Jalan Tan Hiok Nee|Danga Bay
+Jaipur|Hindistan|INR||Amber Kalesi|Hawa Mahal|Şehir Sarayı
+Cancún|Meksika|MXN||Playa Delfines|El Rey Harabeleri|Maya Müzesi
+Berlin|Almanya|EUR||Brandenburg Kapısı|Müzeler Adası|East Side Gallery
+Kahire|Mısır|EGP|cairo|Gize Piramitleri|Han el-Halili|Mısır Müzesi
+Atina|Yunanistan|EUR|athens,athina|Akropolis|Plaka|Antik Agora
+Orlando|ABD|USD||Lake Eola Park|Universal Orlando|Walt Disney World
+Moskova|Rusya|RUB|moscow,moskva|Kızıl Meydan|Kremlin|Gorki Parkı
+Venedik|İtalya|EUR|venice,venezia|San Marco Meydanı|Rialto Köprüsü|Dükler Sarayı
+Madrid|İspanya|EUR||Prado Müzesi|Retiro Parkı|Plaza Mayor
+Ha Long|Vietnam|VND|halong|Ha Long Körfezi|Sung Sot Mağarası|Ti Top Adası
+Riyad|Suudi Arabistan|SAR|riyadh|Masmak Kalesi|Kingdom Centre|Suudi Ulusal Müzesi
+Dublin|İrlanda|EUR||Trinity College|Temple Bar|Phoenix Park
