@@ -235,7 +235,7 @@ public partial class Planner {
         if(index<0 || index>5)index=8;
         int w=atlas.PixelWidth/3,h=atlas.PixelHeight/3;
         var crop=new CroppedBitmap(atlas,new Int32Rect(w*(index%3)+3,h*(index/3)+3,w-6,h-6));
-        var body=new StackPanel{Background=new LinearGradientBrush(ColorOf("E91D132F"),ColorOf("321D132F"),0.0)};
+        var body=new StackPanel{Background=new LinearGradientBrush(Color.FromArgb(233,29,19,47),Color.FromArgb(50,29,19,47),0.0)};
         var text=new StackPanel{Margin=new Thickness(20)};
         body.Children.Add(text);Label(text,city,36,White).FontWeight=FontWeights.Bold;Label(text,subtitle,17,White);
         parent.Children.Add(new Border{Background=new ImageBrush(crop){Stretch=Stretch.UniformToFill},Child=body,Margin=new Thickness(0,12,0,8)});
